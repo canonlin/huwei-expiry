@@ -67,7 +67,17 @@ main{max-width:760px;margin:0 auto;padding:12px;padding-top:max(12px,env(safe-ar
 .back{color:var(--brand);font-weight:700;padding:6px 0;margin-bottom:6px;min-height:40px}
 .search{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);margin-bottom:10px;background:#fff}
 .drug{background:#fff;border-radius:12px;padding:11px 12px;margin-bottom:8px;box-shadow:0 1px 0 var(--line)}
-.drug.filled{background:#fbfcfb}
+.drug{border-left:6px solid #E0A526}
+.drug .todo{margin-left:auto;font-size:12px;font-weight:700;color:#8a5a00;background:#FFF4CC;border-radius:8px;padding:3px 8px;white-space:nowrap}
+.posbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 6px;margin:0 0 6px}
+.posbar .bar{width:100%;height:10px}
+.posbar .row{justify-content:space-between;font-size:14px;margin-bottom:5px}
+.posbar .nx{color:#05438C;font-weight:700;min-height:36px}
+.drug.filled{background:#EAF6EF;border-left-color:#1F7A5A;box-shadow:0 1px 0 #cfe6d8}
+.drug.filled .nm{color:#16523d}
+.drug.filled .chk{background:#1F7A5A;color:#fff;border-radius:8px;padding:3px 8px;text-align:center}
+.drug.filled .chk span{color:#e3f3ec!important}
+.drug.filled .b.ok{background:#fff}
 .drug .top{display:flex;align-items:flex-start;gap:8px}
 .drug .nm{font-weight:700;line-height:1.35;word-break:break-word}
 .drug .sh{font-size:12px;color:var(--muted);margin-top:1px}
@@ -468,14 +478,15 @@ function vPos(){
   h+=photoStrip(p.area,p.id,p.ph);
   if(p.note)h+=`<div class="note">${esc(p.note)}</div>`;
   if(p.fr)h+=`<div class="note">冰箱：開門時間盡量短，抄完一層再換下一層。</div>`;
+  h+=`<div class="posbar"><div class="row"><b>已填 ${s.f}／${s.n}${s.n&&s.f===s.n?' ✓ 全部完成':''}</b><span><button class="chip ${S.onlyTodo?'on':''}" id="onlyTodo" style="min-height:36px;padding:4px 12px">只看待填（${s.n-s.f}）</button></span></div><span class="bar"><span style="width:${s.n?s.f/s.n*100:0}%;${s.n&&s.f===s.n?'background:#1F7A5A':''}"></span></span></div>`;
   h+=`<input class="search" id="q" placeholder="搜尋藥名、儲位（A23）或藥碼" value="${esc(S.q)}">`;
-  const list=ds.filter(x=>!q||x.name.toLowerCase().includes(q)||(x.s||'').toLowerCase()===q||(x.c||'').toLowerCase().includes(q));
-  if(!list.length)h+=`<div class="empty">${ds.length?'找不到符合的藥':'這個位置還沒有品項清單，請用下方「＋新增品項」邊巡邊加'}</div>`;
+  const list=ds.filter(x=>(!S.onlyTodo||!isFilled(recOf(p.id,x.name)))&&!q||x.name.toLowerCase().includes(q)||(x.s||'').toLowerCase()===q||(x.c||'').toLowerCase().includes(q));
+  if(!list.length)h+=`<div class="empty">${S.onlyTodo&&ds.length?'這個位置都填完了 ✓':ds.length?'找不到符合的藥':'這個位置還沒有品項清單，請用下方「＋新增品項」邊巡邊加'}</div>`;
   list.forEach(x=>{
     const r=recOf(p.id,x.name);const b=(r&&r.b||[]).slice().sort((a,c)=>a.e<c.e?-1:1);
     const others=(idx[keyOf(x.name,p.id)]||[]).filter(o=>o.pos!==p.id);
     h+=`<div class="drug ${isFilled(r)?'filled':''}"><div class="top"><div><div class="nm">${esc(x.name)}</div>${x.s?`<div class="sh">${esc(x.s)}${x.c?'・'+esc(x.c):''}</div>`:''}</div>
-      ${isFilled(r)?`<span class="chk">✓ ${r.gone?'本格無 ':''}${r.t?fmtT(r.t):''}${r.en?'<br><span style="font-weight:400;color:var(--muted)">'+esc(r.en)+'</span>':''}</span>`:''}</div>
+      ${isFilled(r)?'':'<span class="todo">待填</span>'}${isFilled(r)?`<span class="chk">✓ ${r.gone?'本格無 ':''}${r.t?fmtT(r.t):''}${r.en?'<br><span style="font-weight:400;color:var(--muted)">'+esc(r.en)+'</span>':''}</span>`:''}</div>
       <div class="batches">`;
     b.forEach((bb,i)=>{const l=lvl(bb.e);h+=`<button class="b ${l}" data-edit="${esc(x.name)}" data-i="${(r.b||[]).indexOf(bb)}" data-s="${esc(x.s)}">${b.length>1&&i===0?'<span class="first">先用</span>':''}${fmtE(bb.e)}${bb.q?`<span class="q">×${esc(bb.q)}</span>`:''}</button>`;});
     if(!(r&&r.gone))h+=`<button class="add" data-add="${esc(x.name)}" data-s="${esc(x.s)}">＋ 效期</button>`;
@@ -707,6 +718,7 @@ function bind(){
   m.querySelectorAll('[data-delx]').forEach(b=>b.onclick=()=>{const p=POS[S.pos];writeDoc('a/'+p.area+'/extra/'+b.dataset.delx,null).catch(()=>{});});
   m.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.ovFilter=b.dataset.f;render();});
   const q=$('#q');if(q){q.oninput=()=>{S.q=q.value;const pos=q.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(pos,pos);};}
+  const ot=$('#onlyTodo');if(ot)ot.onclick=()=>{S.onlyTodo=!S.onlyTodo;render();};
   const ai=$('#addItem');if(ai)ai.onclick=()=>{if(!S.canWrite)return toast('目前無法寫入');if(!needEmp())return;addItemSheet(S.pos);};
   const md=$('#markDone');if(md)md.onclick=()=>{if(!needEmp())return;const p=POS[S.pos];const s=posStat(p);
     if(s.f<s.n){openSheet(`<h3>還有 ${s.n-s.f} 項沒填</h3><div class="muted" style="margin:6px 0 14px">沒填的藥請填效期，或按「本格沒有」。確定仍要標記完成？</div><div class="row"><button class="btn" id="yes">仍標記完成</button><button class="gone" id="cancel">回去補填</button></div>`);
