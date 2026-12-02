@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>虎尾藥局 效期管理</title>
+<!-- build gh-2 -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap">
 <style>
 :root{color-scheme:light;--bg:#F4F7FB;--card:#fff;--ink:#16272E;--muted:#56666C;--line:#D3E0E2;--brand:#05438C;--brand2:#E6EEF7;--sea:#3E86BD;
@@ -221,10 +222,10 @@ const ADMIN_IDS=['Y01644'];
       if(pending)return;
       for(const k in cache)delete cache[k];(j.rows||[]).forEach(x=>{cache[x.p]=x.d;});loaded=true;notify();
       if(window.setSync)setSync('');}
-    catch(e){if(window.setSync)setSync('⚠ 暫時連不上資料庫，稍後自動重試');}
+    catch(e){window.__lastErr='讀取：'+(e&&e.message||e);if(window.setSync)setSync('⚠ 連不上 Google 試算表（'+window.__lastErr+'）');}
   }
   async function push(body){pending++;
-    try{const r=await fetch(GAS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});const j=await r.json();if(!j.ok)throw {code:'server',message:j.error||''};}
+    try{let j;try{const r=await fetch(GAS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});j=await r.json();}catch(e){window.__lastErr='寫入：'+(e&&e.message||e);throw {code:'net',message:window.__lastErr};}if(!j.ok){window.__lastErr='寫入：'+(j.error||'');throw {code:'server',message:window.__lastErr};}}
     finally{pending--;}
   }
   const GDB={
@@ -366,7 +367,7 @@ function writeDoc(path,data){
   const p=prev.catch(()=>{}).then(()=>data===null?S.db.doc(path).delete():S.db.doc(path).set(data)).catch(e=>{
     if(e&&e.code==='invalid_argument'){S.canWrite=false;toast('沒有寫入權限，已改為唯讀');}
     else if(e&&e.code==='quota_exceeded')toast('資料庫容量已滿，請通知管理者');
-    else toast('儲存失敗，請再試一次');
+    else toast('儲存失敗：'+((e&&e.message)||'請再試一次'));
     throw e;});
   chains[path]=p;return p;
 }
