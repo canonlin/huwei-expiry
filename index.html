@@ -276,7 +276,8 @@ const now=new Date(); const curYM=now.getFullYear()*12+now.getMonth(); // months
 function ymIdx(e){const [y,m]=e.split('-').map(Number);return y*12+(m-1);}
 function lvl(e){const d=ymIdx(e)-curYM; if(d<0)return 'x'; if(d<3)return 'r'; if(d<12)return 'y'; return 'ok';}
 function lvlTxt(l){return {x:'已過期',r:'<3個月',y:'<1年',ok:'≥1年'}[l];}
-function fmtE(e){const [y,m]=e.split('-');return y+'/'+m;}
+function fmtE(e,d){const [y,m]=e.split('-');return y+'/'+m+(d?'/'+String(d).padStart(2,'0'):'');}
+function ek(b){return b.e+'-'+String(b.d||0).padStart(2,'0');}
 function fmtT(t){if(!t)return '';const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate();}
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',2200);}
 function defaultRound(){const y=now.getFullYear(),m=now.getMonth()+1;return m<=6?y+'-06':y+'-12';}
@@ -483,19 +484,19 @@ function vPos(){
   const list=ds.filter(x=>(!S.onlyTodo||!isFilled(recOf(p.id,x.name)))&&!q||x.name.toLowerCase().includes(q)||(x.s||'').toLowerCase()===q||(x.c||'').toLowerCase().includes(q));
   if(!list.length)h+=`<div class="empty">${S.onlyTodo&&ds.length?'這個位置都填完了 ✓':ds.length?'找不到符合的藥':'這個位置還沒有品項清單，請用下方「＋新增品項」邊巡邊加'}</div>`;
   list.forEach(x=>{
-    const r=recOf(p.id,x.name);const b=(r&&r.b||[]).slice().sort((a,c)=>a.e<c.e?-1:1);
+    const r=recOf(p.id,x.name);const b=(r&&r.b||[]).slice().sort((a,c)=>ek(a)<ek(c)?-1:1);
     const others=(idx[keyOf(x.name,p.id)]||[]).filter(o=>o.pos!==p.id);
     h+=`<div class="drug ${isFilled(r)?'filled':''}"><div class="top"><div><div class="nm">${esc(x.name)}</div>${x.s?`<div class="sh">${esc(x.s)}${x.c?'・'+esc(x.c):''}</div>`:''}</div>
       ${isFilled(r)?'':'<span class="todo">待填</span>'}${isFilled(r)?`<span class="chk">✓ ${r.gone?'本格無 ':''}${r.t?fmtT(r.t):''}${r.en?'<br><span style="font-weight:400;color:var(--muted)">'+esc(r.en)+'</span>':''}</span>`:''}</div>
       <div class="batches">`;
-    b.forEach((bb,i)=>{const l=lvl(bb.e);h+=`<button class="b ${l}" data-edit="${esc(x.name)}" data-i="${(r.b||[]).indexOf(bb)}" data-s="${esc(x.s)}">${b.length>1&&i===0?'<span class="first">先用</span>':''}${fmtE(bb.e)}${bb.q?`<span class="q">×${esc(bb.q)}</span>`:''}</button>`;});
+    b.forEach((bb,i)=>{const l=lvl(bb.e);h+=`<button class="b ${l}" data-edit="${esc(x.name)}" data-i="${(r.b||[]).indexOf(bb)}" data-s="${esc(x.s)}">${b.length>1&&i===0?'<span class="first">先用</span>':''}${fmtE(bb.e,bb.d)}${bb.q?`<span class="q">×${esc(bb.q)}</span>`:''}</button>`;});
     if(!(r&&r.gone))h+=`<button class="add" data-add="${esc(x.name)}" data-s="${esc(x.s)}">＋ 效期</button>`;
     h+=`<button class="gone ${r&&r.gone?'on':''}" data-gone="${esc(x.name)}" data-s="${esc(x.s)}">${r&&r.gone?'本格無此藥（點取消）':'本格沒有'}</button>`;
     if(!x.seed)h+=`<button class="gone" data-delx="${esc(x.eid)}">移除品項</button>`;
     h+=`</div>`;
     if(others.length){
-      const parts=others.map(o=>{const rr=recOf(o.pos,o.name);const bs=(rr&&rr.b||[]).map(z=>z.e).sort();const e=bs[0];
-        return `<b>${esc(POS[o.pos].areaName.replace(/（.*/,''))}・${esc(POS[o.pos].name.replace(/（.*/,''))}</b>${e?`<span class="b ${lvl(e)}" style="padding:1px 6px;min-height:0;font-size:12px;margin-left:4px">${fmtE(e)}</span>`:' <span style="color:#8a5a00">未填</span>'}`;});
+      const parts=others.map(o=>{const rr=recOf(o.pos,o.name);const bz=(rr&&rr.b||[]).slice().sort((a,c)=>ek(a)<ek(c)?-1:1)[0];const e=bz&&bz.e;
+        return `<b>${esc(POS[o.pos].areaName.replace(/（.*/,''))}・${esc(POS[o.pos].name.replace(/（.*/,''))}</b>${e?`<span class="b ${lvl(e)}" style="padding:1px 6px;min-height:0;font-size:12px;margin-left:4px">${fmtE(e,bz&&bz.d)}</span>`:' <span style="color:#8a5a00">未填</span>'}`;});
       h+=`<div class="also">同藥另在：${parts.join('、')}</div>`;
     }
     h+=`</div>`;
@@ -515,11 +516,11 @@ function vDrug(){
   const idx=buildIndex();const q=S.q.trim().toLowerCase();
   const groups={};allBatches().forEach(x=>{(groups[x.key]=groups[x.key]||[]).push(x);});
   let keys=Object.keys(groups);
-  keys.forEach(k=>groups[k].sort((a,b)=>a.b.e<b.b.e?-1:1));
+  keys.forEach(k=>groups[k].sort((a,b)=>ek(a.b)<ek(b.b)?-1:1));
   if(S.ovFilter==='soon')keys=keys.filter(k=>['x','r','y'].includes(lvl(groups[k][0].b.e)));
   if(S.ovFilter==='multi')keys=keys.filter(k=>new Set(groups[k].map(x=>x.r.pos)).size>1||(idx[k]||[]).length>1);
   if(q)keys=keys.filter(k=>groups[k].some(x=>x.r.name.toLowerCase().includes(q)));
-  keys.sort((a,b)=>groups[a][0].b.e<groups[b][0].b.e?-1:1);
+  keys.sort((a,b)=>ek(groups[a][0].b)<ek(groups[b][0].b)?-1:1);
   let h=`<input class="search" id="q" placeholder="搜尋藥名（例：Avastin）" value="${esc(S.q)}">
   <div class="chips">${[['soon','有即期的'],['multi','跨多處的'],['all','全部']].map(([v,t])=>`<button class="chip ${S.ovFilter===v?'on':''}" data-f="${v}">${t}</button>`).join('')}</div>
   <div class="muted" style="margin:0 2px 10px">同一個藥的所有位置、所有批次放一起比，最早到期的標「先用」。共 ${keys.length} 個藥。</div>`;
@@ -529,24 +530,24 @@ function vDrug(){
     const missing=(idx[k]||[]).filter(o=>!filledPos.has(o.pos)&&!isFilled(recOf(o.pos,o.name)));
     h+=`<div class="card ov"><div class="nm" style="font-weight:700;margin-bottom:4px">${esc(g[0].r.name)}</div>`;
     g.forEach((x,i)=>{const l=lvl(x.b.e);
-      h+=`<div class="line"><span class="b ${l}">${i===0&&g.length>1?'<span class="first">先用</span>':''}${fmtE(x.b.e)}${x.b.q?`<span class="q">×${esc(x.b.q)}</span>`:''}</span><span class="loc">${esc(locTxt(x.r.pos,x.r.s))}</span><span class="who" ${x.r.en?'':`data-uid="${esc(x.r.u||'')}"`}>${fmtT(x.r.t)}${x.r.en?' '+esc(empTxt(x.r)):''}</span></div>`;});
+      h+=`<div class="line"><span class="b ${l}">${i===0&&g.length>1?'<span class="first">先用</span>':''}${fmtE(x.b.e,x.b.d)}${x.b.q?`<span class="q">×${esc(x.b.q)}</span>`:''}</span><span class="loc">${esc(locTxt(x.r.pos,x.r.s))}</span><span class="who" ${x.r.en?'':`data-uid="${esc(x.r.u||'')}"`}>${fmtT(x.r.t)}${x.r.en?' '+esc(empTxt(x.r)):''}</span></div>`;});
     if(missing.length)h+=`<div class="miss">⚠ 還沒填：${missing.map(o=>esc(locTxt(o.pos,o.s))).join('、')}</div>`;
     h+=`</div>`;});
   return h;
 }
 function vSoon(){
-  const rows=allBatches().filter(x=>['x','r','y'].includes(lvl(x.b.e))).sort((a,b)=>a.b.e<b.b.e?-1:1);
+  const rows=allBatches().filter(x=>['x','r','y'].includes(lvl(x.b.e))).sort((a,b)=>ek(a.b)<ek(b.b)?-1:1);
   let h=`<div class="h2">即期藥品清單（效期 &lt;1 年）</div>
   <div class="muted" style="margin:-4px 2px 10px">依效期排序，可直接複製貼到 Google 雲端即期清單後回報藥庫。</div>
   <div class="row" style="margin-bottom:10px"><button class="btn" id="copy">複製表格（可貼到 Google 試算表）</button></div><div id="copyBox"></div>`;
   if(!rows.length)return h+`<div class="empty">目前沒有效期 &lt;1 年的藥</div>`;
   h+=`<div class="card" style="padding:6px 8px;overflow-x:auto"><table><tr><th>效期</th><th>藥品</th><th>位置</th><th>數量</th></tr>`;
-  rows.forEach(x=>{h+=`<tr><td><span class="b ${lvl(x.b.e)}" style="min-height:0;padding:2px 7px">${fmtE(x.b.e)}</span></td><td>${esc(x.r.name)}</td><td class="muted">${esc(locTxt(x.r.pos,x.r.s))}</td><td>${esc(x.b.q||'')}</td></tr>`;});
+  rows.forEach(x=>{h+=`<tr><td><span class="b ${lvl(x.b.e)}" style="min-height:0;padding:2px 7px">${fmtE(x.b.e,x.b.d)}</span></td><td>${esc(x.r.name)}</td><td class="muted">${esc(locTxt(x.r.pos,x.r.s))}</td><td>${esc(x.b.q||'')}</td></tr>`;});
   return h+`</table></div>`;
 }
 /* ---------- snapshots ---------- */
 function snapItems(){const it=[];AREAS.forEach(a=>Object.values(S.recs[a.id]).forEach(r=>{if(!POS[r.pos])return;
-  it.push([r.pos,r.name,r.s||'',(r.b||[]).map(b=>[b.e,b.q||'']),r.gone?1:0,r.u||'',r.t||0,empTxt(r)]);}));return it;}
+  it.push([r.pos,r.name,r.s||'',(r.b||[]).map(b=>[b.e,b.q||'',b.d||0]),r.gone?1:0,r.u||'',r.t||0,empTxt(r)]);}));return it;}
 function snapOf(round){const ds=Object.values(S.snaps).filter(x=>x.round===round);if(!ds.length)return null;
   const items=[];let t=0,u='',en='',eid='';ds.forEach(d=>{(d.items||[]).forEach(x=>items.push(x));if((d.t||0)>t){t=d.t;u=d.u||'';en=d.en||'';eid=d.eid||'';}});return {round,items,t,u,en,eid};}
 function snapRounds(){return [...new Set(Object.values(S.snaps).map(x=>x.round))].sort().reverse();}
@@ -565,9 +566,9 @@ function rowsForExport(items,round){const ref=round?roundEndIdx(round):curYM;con
   items.forEach(it=>{const p=POS[it[0]];const area=p?p.areaName:it[0];const pos=p?p.name:'';
     const fw=it[7]||'',fd=it[6]?new Date(it[6]).toLocaleDateString('zh-TW'):'';
     if(it[4]){out.push([area,pos,it[2],it[1],'','','本格無',fw,fd]);return;}
-    const bs=it[3].slice().sort((a,b)=>a[0]<b[0]?-1:1);
+    const bs=it[3].slice().sort((a,b)=>ek({e:a[0],d:a[2]})<ek({e:b[0],d:b[2]})?-1:1);
     if(!bs.length){out.push([area,pos,it[2],it[1],'','','未填','','']);return;}
-    bs.forEach(([e,q],i)=>out.push([area,pos,it[2],it[1],fmtE(e),q,lvlTxt(lvlAt(e,ref))+(bs.length>1&&i===0?'（先用）':''),fw,fd]));});
+    bs.forEach(([e,q,dd],i)=>out.push([area,pos,it[2],it[1],fmtE(e,dd),q,lvlTxt(lvlAt(e,ref))+(bs.length>1&&i===0?'（先用）':''),fw,fd]));});
   out.sort((a,b)=>(a[0]+a[1]+a[2]).localeCompare(b[0]+b[1]+b[2],'zh-Hant'));return out;}
 async function exportXlsx(round){
   const snap=round?snapOf(round):null;const items=snap?snap.items:snapItems();
@@ -668,25 +669,27 @@ function closeSheet(){$('#sheet').classList.remove('show');$('#sheetBg').classLi
 $('#sheetBg').onclick=closeSheet;
 function picker(posId,name,s,i){
   const r=recOf(posId,name);const cur=(i!=null&&i>=0&&r&&r.b[i])||null;
-  const st={y:cur?+cur.e.slice(0,4):null,m:cur?+cur.e.slice(5):null,q:cur?cur.q||'':''};
+  const st={y:cur?+cur.e.slice(0,4):null,m:cur?+cur.e.slice(5):null,q:cur?cur.q||'':'',d:cur?cur.d||0:0};
   const y0=now.getFullYear();
   function draw(){
     const e=st.y&&st.m?st.y+'-'+String(st.m).padStart(2,'0'):null;const l=e?lvl(e):null;const needQ=e&&l!=='ok';
     openSheet(`<h3>${esc(name)}</h3><div class="muted">${esc(locTxt(posId,s))}</div>
     <div class="lbl">年</div><div class="grid g3">${[0,1,2,3,4,5].map(k=>`<button class="pick ${st.y===y0+k?'on':''}" data-y="${y0+k}">${y0+k}</button>`).join('')}</div>
     <div class="lbl">月</div><div class="grid g6">${[1,2,3,4,5,6,7,8,9,10,11,12].map(k=>`<button class="pick ${st.m===k?'on':''}" data-m="${k}">${k}</button>`).join('')}</div>
-    ${e?`<div class="preview">效期 <span class="b ${l}">${fmtE(e)}・${lvlTxt(l)}</span></div>`:''}
+    ${needQ?`<div class="lbl">日（&lt;1 年可填到哪一天，不確定可不填）</div><div class="grid g6" style="grid-template-columns:repeat(7,1fr)">${Array.from({length:new Date(st.y,st.m,0).getDate()},(_,k)=>k+1).map(k=>`<button class="pick ${st.d===k?'on':''}" style="min-height:40px;padding:8px 0" data-dd="${k}">${k}</button>`).join('')}</div>`:''}
+    ${e?`<div class="preview">效期 <span class="b ${l}">${fmtE(e,needQ?st.d:0)}・${lvlTxt(l)}</span></div>`:''}
     ${needQ?`<div class="lbl">數量（&lt;1 年才需要；量多按「多」）</div><div class="row"><input class="qin" id="qty" inputmode="numeric" placeholder="數量" value="${esc(st.q==='多'?'':st.q)}"><button class="pick ${st.q==='多'?'on':''}" style="padding:11px 18px" id="many">多</button></div>`:''}
     <div class="row" style="margin-top:16px"><button class="btn" id="ok" ${e?'':'disabled style="opacity:.45"'}>${cur?'更新':'加入這一批'}</button>
     ${cur?'<button class="btn ghost" id="del">刪除這批（用完）</button>':''}<button class="gone" id="cancel">取消</button></div>`);
     const sh=$('#sheet');
     sh.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{st.y=+b.dataset.y;draw();});
-    sh.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{st.m=+b.dataset.m;draw();});
+    sh.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{st.m=+b.dataset.m;if(st.d>new Date(st.y,st.m,0).getDate())st.d=0;draw();});
+    sh.querySelectorAll('[data-dd]').forEach(b=>b.onclick=()=>{st.d=st.d===+b.dataset.dd?0:+b.dataset.dd;draw();});
     const qi=sh.querySelector('#qty');if(qi)qi.oninput=()=>{st.q=qi.value.replace(/[^\d]/g,'');};
     const mb=sh.querySelector('#many');if(mb)mb.onclick=()=>{st.q=st.q==='多'?'':'多';draw();};
     sh.querySelector('#cancel').onclick=closeSheet;
     const ok=sh.querySelector('#ok');if(ok&&e)ok.onclick=()=>{
-      const b=((r&&r.b)||[]).map(x=>Object.assign({},x));const nb={e,q:needQ?st.q:''};
+      const b=((r&&r.b)||[]).map(x=>Object.assign({},x));const nb={e,q:needQ?st.q:''};if(needQ&&st.d)nb.d=st.d;
       if(cur)b[i]=nb;else b.push(nb);
       closeSheet();saveRec(posId,name,s,{b,gone:false}).then(()=>toast('已儲存')).catch(()=>{});};
     const del=sh.querySelector('#del');if(del)del.onclick=()=>{const b=r.b.filter((_,k)=>k!==i).map(x=>Object.assign({},x));closeSheet();saveRec(posId,name,s,{b}).catch(()=>{});};
@@ -742,8 +745,8 @@ function bind(){
 function confirmBox(){return window.confirm?true:true;}
 function markDone(p){writeDoc('a/'+p.area+'/done/'+S.round+'~'+p.id,{pos:p.id,round:S.round,u:S.uid||'',...who(),t:Date.now()}).then(()=>toast('已標記完成')).catch(()=>{});}
 function copyTable(){
-  const rows=allBatches().filter(x=>['x','r','y'].includes(lvl(x.b.e))).sort((a,b)=>a.b.e<b.b.e?-1:1);
-  const tsv=['效期\t狀態\t藥品\t區域\t位置\t層/格\t數量'].concat(rows.map(x=>{const p=POS[x.r.pos];return [fmtE(x.b.e),lvlTxt(lvl(x.b.e)),x.r.name,p.areaName,p.name,x.r.s||'',x.b.q||''].join('\t');})).join('\n');
+  const rows=allBatches().filter(x=>['x','r','y'].includes(lvl(x.b.e))).sort((a,b)=>ek(a.b)<ek(b.b)?-1:1);
+  const tsv=['效期\t狀態\t藥品\t區域\t位置\t層/格\t數量'].concat(rows.map(x=>{const p=POS[x.r.pos];return [fmtE(x.b.e,x.b.d),lvlTxt(lvl(x.b.e)),x.r.name,p.areaName,p.name,x.r.s||'',x.b.q||''].join('\t');})).join('\n');
   const ok=()=>toast('已複製，貼到 Google 試算表即可');
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(tsv).then(ok).catch(fallback);}else fallback();
   function fallback(){const box=$('#copyBox');box.innerHTML='<div class="muted">瀏覽器不讓直接複製，請長按下方文字全選後複製：</div><textarea class="copy" readonly></textarea>';const ta=box.querySelector('textarea');ta.value=tsv;ta.focus();ta.select();}
