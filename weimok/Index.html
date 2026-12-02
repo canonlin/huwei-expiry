@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<base target="_top">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weimok 臨調紀錄與庫存</title>
+<style>
+/* VOICE: clinical, calm, pharmacy work tool
+   IDEA: the pharmacy's own compounding record sheet + stock ledger book
+   PICTURE: the live A4 record sheet and label grid themselves
+   COLOUR and TYPE: hospital navy #1e3a8a, white, label-yellow #fffde6, red for BUD/low stock; Noto Sans TC
+   LAYOUT: campus switch on top, two views (調配作業 / 庫存與耗用), stack below 900px */
+:root{color-scheme:light;--navy:#1e3a8a;--blue:#2563eb;--line:#cbd5e1;--soft:#f8fafc;--red:#b91c1c;--green:#047857}
+*{box-sizing:border-box;min-width:0}
+body{font-family:"Noto Sans TC","Microsoft JhengHei","Segoe UI",sans-serif;background:#eef2f7;margin:0;padding:16px;color:#1f2937;font-size:15px}
+.container{max-width:1240px;margin:0 auto;background:#fff;padding:22px;border-radius:12px;box-shadow:0 4px 15px rgba(0,0,0,.05)}
+h1{color:var(--navy);margin:0;font-size:22px;line-height:1.25}
+h2{color:var(--navy);font-size:18px;margin:22px 0 10px;border-bottom:2px solid #e2e8f0;padding-bottom:6px}
+h3{margin:0 0 10px;color:var(--navy);font-size:16px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.topbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border-bottom:3px solid #3b82f6;padding-bottom:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:10px 18px;font:inherit;font-weight:700;cursor:pointer;min-height:44px;color:#475569}
+.seg button.on{background:var(--navy);color:#fff}
+.sync{font-size:13px;padding:6px 10px;border-radius:999px;background:#f1f5f9;color:#475569;white-space:nowrap}
+.sync.ok{background:#ecfdf5;color:var(--green)}.sync.bad{background:#fef2f2;color:var(--red)}
+.tabs{display:flex;gap:6px;margin:14px 0 0}
+.tabs button{flex:0 1 auto;border:1px solid var(--line);background:var(--soft);padding:10px 16px;border-radius:8px 8px 0 0;font:inherit;font-weight:700;cursor:pointer;min-height:44px}
+.tabs button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.view{display:none}.view.on{display:block}
+.workspace{display:grid;grid-template-columns:380px minmax(0,1fr);gap:22px;margin-top:18px}
+.control-panel{background:var(--soft);border:1px solid var(--line);padding:18px;border-radius:8px;height:fit-content}
+.form-group{display:flex;flex-direction:column;margin-bottom:12px}
+label{font-weight:700;margin-bottom:5px;color:#475569;font-size:14px}
+input,select{padding:9px 12px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:16px;background:#fff;min-height:42px}
+input:focus,select:focus,button:focus-visible{outline:2px solid #3b82f6;outline-offset:1px}
+.row-inputs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.btn{padding:10px 14px;font:inherit;font-size:14px;font-weight:700;color:#fff;border:0;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;background:#64748b}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-primary{background:var(--blue)}.btn-success{background:#059669}.btn-danger{background:#dc2626}.btn-outline{background:#fff;color:var(--navy);border:1px solid var(--line)}
+.btn-sm{min-height:34px;padding:4px 10px;font-size:12px}
+.btn-group{display:grid;gap:10px;margin-top:14px}
+.stockline{margin-top:12px;font-size:13px;line-height:1.6;background:#fff;border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.stockline .low{color:var(--red);font-weight:700}
+.preview-pane{display:flex;flex-direction:column;align-items:center;background:#e2e8f0;padding:18px;border-radius:8px;overflow:auto;max-height:960px;border:1px dashed #94a3b8}
+.label-selector-card{width:210mm;max-width:100%;background:#fff;margin-top:22px;padding:18px;border-radius:8px;box-shadow:0 4px 10px rgba(0,0,0,.1)}
+.template-tabs{display:flex;gap:10px;margin-bottom:14px}
+.tab-btn{flex:1;padding:10px;font:inherit;font-size:14px;font-weight:700;border:1px solid var(--line);background:var(--soft);border-radius:6px;cursor:pointer}
+.tab-btn.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.grid-visualizer{display:grid;gap:5px;background:#f1f5f9;padding:10px;border-radius:6px;border:1px solid var(--line)}
+.grid-cell{background:#fff;border:1px solid var(--line);border-radius:4px;height:32px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#64748b;cursor:pointer;user-select:none}
+.grid-cell.selected{background:#10b981;color:#fff;border-color:#059669}
+.hint{margin-top:10px;font-size:13px;color:var(--red);background:#fef2f2;padding:8px 12px;border-radius:6px;border:1px solid #fee2e2;line-height:1.5}
+.scroll{overflow-x:auto}
+.stats-table{width:100%;border-collapse:collapse;font-size:13px}
+.stats-table th,.stats-table td{border:1px solid var(--line);padding:7px 9px;text-align:center;white-space:nowrap}
+.stats-table th{background:#f1f5f9}
+.stats-table tr:nth-child(even) td{background:var(--soft)}
+.num{text-align:right!important;font-variant-numeric:tabular-nums}
+.pos{color:var(--green);font-weight:700}.neg{color:var(--red)}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:18px}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--soft)}
+.card.cur{border:2px solid var(--navy);background:#fff}
+.card h4{margin:0 0 10px;font-size:17px;color:var(--navy);display:flex;justify-content:space-between;gap:8px}
+.card h4 small{font-weight:400;color:#64748b;font-size:13px}
+.meter{display:grid;grid-template-columns:7em minmax(0,1fr);gap:4px 10px;align-items:baseline;margin:8px 0}
+.meter b{font-size:24px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.meter span{color:#64748b;font-size:13px}
+.meter .low{color:var(--red)}
+.cardfoot{font-size:13px;color:#475569;border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+.stockform{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-items:end;background:var(--soft);border:1px solid var(--line);padding:14px;border-radius:8px}
+.stockform .form-group{margin:0}
+.muted{color:#64748b;font-size:13px}
+.empty{color:#94a3b8;padding:20px!important}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:99;opacity:0;pointer-events:none;transition:opacity .2s}
+.modal.on{opacity:1;pointer-events:auto}
+.modal-box{background:#fff;padding:20px 24px;border-radius:8px;max-width:420px;width:90%;text-align:center}
+.modal-box p{color:#475569;line-height:1.6;white-space:pre-line}
+.toast{position:fixed;top:18px;right:18px;background:#10b981;color:#fff;padding:12px 22px;border-radius:8px;font-weight:700;z-index:100;opacity:0;transform:translateY(-16px);transition:all .3s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1;transform:none}
+/* 人因：院區色彩編碼（顏色＋文字雙重提示），避免登錯院區 */
+body{--cc:#0f766e}body[data-campus="虎尾"]{--cc:#c2410c}
+.seg button.on{background:var(--cc)}
+.control-panel{border-top:8px solid var(--cc)}
+.campbadge{display:inline-block;background:var(--cc);color:#fff;border-radius:6px;padding:2px 10px;font-size:14px;margin-left:6px}
+.quick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}
+.quick button{min-height:44px;border:1px solid var(--line);background:#fff;border-radius:6px;font:inherit;font-weight:700;cursor:pointer}
+.quick button.on{background:var(--cc);color:#fff;border-color:var(--cc)}
+.result{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:2px 0 12px}
+.result div{background:#fff;border:2px solid var(--cc);border-radius:8px;padding:8px 4px;text-align:center;font-size:13px;color:#475569}
+.result b{display:block;font-size:28px;line-height:1.1;color:#111;font-variant-numeric:tabular-nums}
+.warn{color:var(--red);font-size:14px;font-weight:700;margin:-4px 0 10px;line-height:1.5}
+.warn:empty{display:none}
+.preview{font-size:14px;color:#334155;background:#fff;border:1px dashed var(--line);border-radius:6px;padding:8px 10px}
+.toast button{pointer-events:auto;margin-left:12px;background:#fff;color:#065f46;border:0;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;min-height:36px}
+.toast.act{pointer-events:auto}
+@media(max-width:900px){.workspace{grid-template-columns:minmax(0,1fr)}.cards{grid-template-columns:minmax(0,1fr)}.stockform{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{
+  body.pm-record *,body.pm-labels *{visibility:hidden}
+  body.pm-record #a4-record-sheet,body.pm-record #a4-record-sheet *{visibility:visible}
+  html,body{margin:0!important;padding:0!important;height:297mm;overflow:hidden}
+  .preview-pane{max-height:none!important;overflow:visible!important}
+  body.pm-record #a4-record-sheet{position:absolute;left:0;top:0;box-shadow:none;height:297mm;padding:12mm 15mm 10mm;overflow:hidden}
+  body.pm-labels #a4-label-print-sheet,body.pm-labels #a4-label-print-sheet *{visibility:visible}
+  body.pm-labels #a4-label-print-sheet{position:absolute;left:0;top:0;display:grid!important}
+  @page{size:A4 portrait;margin:0}
+}
+</style>
+<style id="pcss">
+.a4-sheet{background:#fff;width:210mm;min-height:297mm;padding:10mm 15mm;box-sizing:border-box;box-shadow:0 4px 10px rgba(0,0,0,.15);font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif;color:#000;font-size:11px;line-height:1.35;position:relative;flex:none}
+.sheet-header{text-align:center;margin-bottom:5px;position:relative}
+.sheet-header .hospital{font-size:14px;font-weight:bold;letter-spacing:1px}
+.sheet-header .doc-title{font-size:18px;font-weight:bold;margin-top:2px;letter-spacing:2px}
+.sheet-header .version{position:absolute;right:0;top:0;font-size:9px;color:#555}
+.sheet-header .campus{position:absolute;left:0;top:0;font-size:10px;font-weight:bold;border:1px solid #000;padding:1px 6px}
+.sheet-table{width:100%;border-collapse:collapse;margin-bottom:8px}
+.sheet-table th,.sheet-table td{border:1px solid #000;padding:4px 6px;text-align:left;vertical-align:middle}
+.sheet-table th{background:#f2f2f2;font-weight:bold}
+.bg-gray{background:#f2f2f2;font-weight:bold;text-align:center!important}
+.text-center{text-align:center!important}
+.sticker-box{display:flex;gap:15px;margin-top:10px}
+.yellow-sticker{width:80mm;height:50mm;border:1.5px solid #000;padding:10px 12px;background:#fffde6;box-sizing:border-box;line-height:1.4;font-size:11px}
+.yellow-sticker .title{font-size:14px;font-weight:900;margin-bottom:3px}
+.spaced{line-height:1.55;margin:5px 0}
+#a4-label-print-sheet{display:none}
+.grid-c2753{display:grid;grid-template-columns:repeat(4,52.5mm);grid-template-rows:repeat(11,27mm);width:210mm;height:297mm;box-sizing:border-box;background:#fff}
+.cell-c2753{width:52.5mm;height:27mm;box-sizing:border-box;padding:1.8mm 3mm;overflow:hidden}
+.grid-c2753 .cell-c2753:nth-child(-n+4){padding-top:4.8mm}
+.grid-l4567{display:grid;grid-template-columns:repeat(3,67mm);grid-template-rows:repeat(6,45mm);padding:13.5mm 4.5mm;width:210mm;height:297mm;box-sizing:border-box;background:#fff}
+.cell-l4567{width:67mm;height:45mm;box-sizing:border-box;padding:3.5mm 4.5mm;overflow:hidden}
+.inner{height:100%;display:flex;flex-direction:column;justify-content:space-between;color:#000;font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif}
+.cell-c2753 .title{font-size:10px;font-weight:900;border-bottom:1px solid #000;padding-bottom:1px;white-space:nowrap}
+.cell-c2753 .details{font-size:8px;line-height:1.1}
+.cell-c2753 .spaced{line-height:1.45;margin:2px 0}
+.cell-c2753 .warning{font-size:8px;font-weight:bold;text-align:center;border:.5px solid #000;background:#fffde6;border-radius:2px;padding:.5px 0}
+.cell-l4567 .title{font-size:13px;font-weight:900;border-bottom:1.5px solid #000;padding-bottom:2px;text-align:center}
+.cell-l4567 .details{font-size:9.5px;line-height:1.3}
+.cell-l4567 .spaced{line-height:1.6;margin:5px 0}
+.cell-l4567 .warning{font-size:8.5px;font-weight:bold;text-align:center;border-top:1px dashed #000;padding-top:2px;color:#b91c1c}
+.bud{color:#b91c1c;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <h1>Weimok 兒童口服懸液劑臨調紀錄・貼紙套印・庫存</h1>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <span class="campbadge" style="font-size:16px;padding:8px 14px">虎尾院區</span>
+      <span class="sync" id="sync">同步中…</span>
+    </div>
+  </div>
+  <div class="tabs" id="tabs"><button data-v="prep" class="on">調配作業</button><button data-v="stock">庫存與連續耗用紀錄</button></div>
+
+  <!-- ===== 調配作業 ===== -->
+  <section class="view on" id="v-prep">
+    <div class="workspace">
+      <div class="control-panel">
+        <h3>調配參數輸入 <span class="campbadge" id="campusTag"></span></h3>
+        <div class="form-group"><label for="volume">1. 欲調配總體積 (mL)</label><input type="number" id="volume" min="1" max="1000" inputmode="decimal" placeholder="點選常用量或自行輸入" autofocus>
+          <div class="quick" id="quick"><button type="button">30</button><button type="button">60</button><button type="button">100</button><button type="button">120</button><button type="button">150</button></div>
+        </div>
+        <div class="result" aria-live="polite"><div>藥錠<b id="rTab">–</b>錠</div><div>Ora-Sweet<b id="rSw">–</b>mL</div><div>Ora-Plus<b id="rPl">–</b>mL</div></div>
+        <div class="warn" id="volWarn"></div>
+        <div class="form-group"><label for="prepDate">2. 調配日期</label><input type="date" id="prepDate"></div>
+        <div class="row-inputs">
+          <div class="form-group"><label for="maker">調製藥師</label><select id="maker" class="staff"></select><input type="text" id="makerOther" placeholder="輸入姓名" hidden style="margin-top:6px"></div>
+          <div class="form-group"><label for="checker">覆核藥師</label><select id="checker" class="staff"></select><input type="text" id="checkerOther" placeholder="輸入姓名" hidden style="margin-top:6px"></div>
+        </div>
+        <div class="warn" id="staffWarn"></div>
+        <h3 style="margin-top:6px">藥品批號與效期</h3>
+        <div class="form-group"><label for="drugLot">藥錠批號/效期 (Weimok)</label><input type="text" id="drugLot" placeholder="Lot 123456 / Exp 202812"></div>
+        <div class="form-group"><label for="waterLot">無菌水批號</label><input type="text" id="waterLot" placeholder="Lot 789012"></div>
+        <div class="form-group"><label for="baseLot">Ora-Sweet/Plus 批號</label><input type="text" id="baseLot" placeholder="Lot 345678"></div>
+        <div class="stockline" id="stockline">庫存載入中…</div>
+        <div class="btn-group">
+          <button class="btn btn-primary" id="btnSave">儲存紀錄（扣庫存）並列印紀錄表</button>
+        </div>
+      </div>
+
+      <div class="preview-pane">
+        <div class="a4-sheet" id="a4-record-sheet">
+          <div class="sheet-header">
+            <div class="campus" id="sheet-campus">-</div>
+            <div class="hospital">國立臺灣大學醫學附設醫院藥劑部</div>
+            <div class="doc-title">臨場調製藥品作業紀錄表</div>
+            <div class="version">2020/11/09 v4</div>
+          </div>
+          <table class="sheet-table">
+            <tr><td width="15%" class="bg-gray">製劑名稱</td><td width="35%" style="font-weight:bold">Weimok oral suspension</td><td width="15%" class="bg-gray">含量</td><td width="35%" style="font-weight:bold">8 mg/mL</td></tr>
+            <tr><td class="bg-gray">成品儲存條件</td><td>25°C</td><td class="bg-gray">Beyond-use-date</td><td style="font-weight:bold;color:#b91c1c">95 天</td></tr>
+          </table>
+          <div style="font-weight:bold;margin-bottom:2px">【配方】</div>
+          <table class="sheet-table">
+            <thead><tr class="text-center"><th width="15%">成分</th><th width="50%">含量</th><th width="35%">數量</th></tr></thead>
+            <tbody>
+              <tr><td class="text-center">藥品</td><td>Weimok F.C. tab (famotidine) 20 mg/tab</td><td style="font-weight:bold" id="recipe-tabs">0 錠</td></tr>
+              <tr><td class="text-center">基劑 1</td><td>Sterile water for irrigation</td><td>Small amount</td></tr>
+              <tr><td class="text-center">基劑 2</td><td>Ora-Sweet/Ora-Plus (1:1)</td><td id="recipe-bases">qs 0 mL</td></tr>
+              <tr><td class="bg-gray">調製日期</td><td colspan="2" style="font-weight:bold" id="sheet-prep-date">-</td></tr>
+              <tr><td class="bg-gray">製備總量</td><td colspan="2" style="font-weight:bold;color:#2563eb" id="sheet-total-vol">-</td></tr>
+              <tr><td class="bg-gray">使用期限 (BUD)</td><td colspan="2" style="font-weight:bold;color:#b91c1c" id="sheet-bud-date">-</td></tr>
+            </tbody>
+          </table>
+          <div style="font-weight:bold;margin-bottom:2px">【成份】</div>
+          <table class="sheet-table">
+            <thead><tr class="text-center"><th width="15%">成分</th><th width="40%">廠牌</th><th width="25%">批號/效期</th><th width="20%">取用量</th></tr></thead>
+            <tbody>
+              <tr><td class="text-center bg-gray">藥品</td><td>Weimok F.C. tab 20 mg/tab (衛達化學製藥)</td><td id="sheet-drug-lot">-</td><td style="font-weight:bold" class="text-center" id="take-tabs">-</td></tr>
+              <tr><td class="text-center bg-gray">基劑 1</td><td>Sterile water for irrigation (永豐)</td><td id="sheet-water-lot">-</td><td class="text-center">少量</td></tr>
+              <tr><td class="text-center bg-gray">基劑 2</td><td>Ora-Sweet/Ora-Plus (Perrigo)</td><td id="sheet-base-lot">-</td><td style="font-weight:bold" class="text-center" id="take-bases">-</td></tr>
+            </tbody>
+          </table>
+          <div style="font-weight:bold;margin-bottom:2px">【製作流程】</div>
+          <table class="sheet-table">
+            <thead><tr class="text-center"><th width="80%">流程步驟</th><th width="10%">調製者</th><th width="10%">覆核者</th></tr></thead>
+            <tbody>
+              <tr><td><strong>&lt;確認原料&gt;</strong> 調製者取出 Weimok F.C. tab 20 mg/tab 及 Ora-Sweet/Ora-Plus，由覆核者確認藥品及取用量計算無誤。</td><td rowspan="4" class="text-center sgn-m">-</td><td rowspan="4" class="text-center sgn-c">-</td></tr>
+              <tr><td><strong>&lt;量取基劑&gt;</strong> 取 Ora-Sweet/Ora-Plus 等體積量，混合均勻當作基劑。</td></tr>
+              <tr><td><strong>&lt;磨粉&gt;</strong> 取 Weimok F.C. 藥錠放入研缽中，研磨成細粉狀。</td></tr>
+              <tr><td><strong>&lt;混合&gt;</strong> 取適量 water for irrigation 加入研缽中，用杵研磨成糊狀。使用幾何稀釋法，取適量基劑 2 加入研缽中，繼續研磨均勻。將糊狀物移入量筒中，取適量基劑清洗研缽後，再加入量筒中。逐次加入基劑，達最終製備體積為止，再將量筒內成品倒入調劑空瓶，搖晃均勻。</td></tr>
+              <tr><td><strong>&lt;標示&gt;</strong> 在瓶身標示製劑名稱、藥品含量、體積、儲存條件及使用期限。</td><td rowspan="2" class="text-center sgn-m">-</td><td rowspan="2" class="text-center sgn-c">-</td></tr>
+              <tr><td><strong>&lt;成品覆核&gt;</strong> 1. 確認成品總量正確 &nbsp;&nbsp; 2. 確認成品標示正確 &nbsp;&nbsp; 3. 確認作業紀錄正確</td></tr>
+            </tbody>
+          </table>
+          <div style="font-size:9.5px;color:#333;margin-top:2px;font-style:italic">* 需避光，成品置於黑色避光袋中。 Reference: pediatric drug formulation 6th ed.</div>
+          <div class="sticker-box"><div class="yellow-sticker">
+            <div class="title">&lt;兒&gt;Weimok oral suspension</div>
+            <div>含量：Weimok 8 mg/mL <strong>需避光</strong></div>
+            <div class="spaced"><div><strong>調配日期：</strong><span class="lbl-prep">-</span></div><div><strong>保存期限：</strong><span class="lbl-bud">-</span></div><div><strong>已開封有效期限：</strong>__________ (4週)</div></div>
+            <div>儲存條件：25°C</div>
+          </div></div>
+        </div>
+
+        <div class="label-selector-card">
+          <h3>A4 電腦標籤貼紙套印（不浪費貼紙）</h3>
+          <p class="muted" style="line-height:1.5">選擇貼紙規格，在下方網格點選要列印的位置。未選取的格子保持空白，剩下的貼紙下次放回印表機可繼續用。</p>
+          <div class="template-tabs">
+            <button id="tab-C2753" class="tab-btn active">C2753 (52.5×27mm)<br><span style="font-size:12px;font-weight:400">4 欄 × 11 列，共 44 張</span></button>
+            <button id="tab-L4567" class="tab-btn">L4567 (67×45mm)<br><span style="font-size:12px;font-weight:400">3 欄 × 6 列，共 18 張</span></button>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap">
+            <span style="font-size:14px;font-weight:700;color:#475569">點選要列印的孔位（<span id="selCount">1</span> 格）</span>
+            <div style="display:flex;gap:8px"><button class="btn btn-sm" data-g="all">全選</button><button class="btn btn-sm" data-g="none">清除</button><button class="btn btn-sm" data-g="first">只選第 1 格</button></div>
+          </div>
+          <div id="grid-visualizer" class="grid-visualizer"></div>
+          <div style="margin-top:14px;display:flex;justify-content:flex-end"><button class="btn btn-success" id="btnLabels" style="padding:12px 24px">列印 A4 標籤貼紙</button></div>
+          <div class="hint"><strong>印表機對位：</strong>列印視窗中請把「邊界」設為「無」、「縮放」設為「100%（實際大小）」，並取消勾選「頁首及頁尾」，對位才會準。</div>
+        </div>
+      </div>
+    </div>
+
+    <h2>調配紀錄</h2>
+    <div class="toolbar">
+      <button class="btn btn-outline" id="btnReload">重新同步</button>
+      <button class="btn btn-outline" id="btnImport">匯入舊版備份 (JSON)</button>
+      <a class="btn btn-outline" id="sheetLink" target="_blank" hidden style="text-decoration:none">開啟 Google 試算表（管理者）</a>
+      <input type="file" id="importFile" accept=".json" hidden>
+    </div>
+    <div class="scroll"><table class="stats-table">
+      <thead><tr><th>序號</th><th>調配日期</th><th>總量 (mL)</th><th>藥錠 (錠)</th><th>Ora-Sweet (mL)</th><th>Ora-Plus (mL)</th><th>BUD</th><th>藥錠批號</th><th>調製/覆核</th><th>操作</th></tr></thead>
+      <tbody id="recBody"><tr><td colspan="11" class="empty">載入中…</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <!-- ===== 庫存 ===== -->
+  <section class="view" id="v-stock">
+    <div class="cards" id="cards"></div>
+    <h2>庫存異動登記（入庫、期初、盤點調整、報廢）</h2>
+    <form class="stockform" id="stockForm">
+      <div class="form-group"><label for="sDate">日期</label><input type="date" id="sDate" required></div>
+      <div class="form-group"><label for="sKind">類別</label><select id="sKind"><option value="入庫">入庫（＋）</option><option value="期初庫存">期初庫存（＋）</option><option value="報廢/過期">報廢/過期（－）</option><option value="盤點">盤點：輸入實點數量</option></select></div>
+      <div class="form-group"><label for="sItem">品項</label><select id="sItem"><option value="sweet">Ora-Sweet (mL)</option><option value="plus">Ora-Plus (mL)</option></select></div>
+      <div class="form-group"><label for="sQty" id="sQtyLbl">數量</label><input type="number" id="sQty" step="any" min="0" inputmode="decimal" required></div>
+      <div class="form-group"><label for="sUnit">單位</label><select id="sUnit"><option value="1">mL</option><option value="473">瓶 (473 mL)</option></select></div>
+      <div class="form-group"><label for="sNote">批號 / 備註</label><input type="text" id="sNote" placeholder="Lot、經手人"></div>
+      <div style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <span class="preview" id="sPreview">登記到 <b id="sCampus"></b>。調配紀錄儲存時會自動扣除庫存，刪除紀錄會自動回補。</span>
+        <button class="btn btn-primary" type="submit">登記異動</button>
+      </div>
+    </form>
+    <h2 id="ledgerTitle">連續性耗用紀錄</h2>
+    <div class="toolbar">
+      <select id="ledMonth" aria-label="月份"></select>
+      <span class="muted">結餘為累計至該筆的庫存量</span>
+    </div>
+    <div class="scroll"><table class="stats-table">
+      <thead><tr><th>日期</th><th>類別</th><th>說明</th><th>藥錠用量<br><small>(門診帳)</small></th><th>Sweet ±</th><th>Plus ±</th><th>Sweet 結餘</th><th>Plus 結餘</th><th>操作</th></tr></thead>
+      <tbody id="ledBody"></tbody>
+    </table></div>
+  </section>
+</div>
+
+<div id="a4-label-print-sheet"></div>
+<div class="modal" id="modal"><div class="modal-box"><h3 id="mTitle" style="border:0">確認</h3><p id="mMsg"></p><div style="display:flex;gap:10px;justify-content:center"><button class="btn" id="mNo">取消</button><button class="btn btn-danger" id="mYes">確認</button></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n1=x=>Math.round((+x||0)*10)/10;
+const sgn=x=>{x=n1(x);return x>0?'+'+x:x<0?String(x):''};
+// 藥錠為門診帳，不列入本系統庫存，只統計用量
+const ITEMS={sweet:'Ora-Sweet',plus:'Ora-Plus'};
+const UNIT={tab:'錠',sweet:'mL',plus:'mL'};
+const LOW={sweet:60,plus:60}; // 不足一瓶 120 mL 用量即警示
+let db=null,canWrite=true;
+// 調配人員名單（要增刪人員改這裡）
+const STAFF=['魏若蘭','黃憶如','林姿佑','林亭君','呂昆羲','張耿誠'];
+// 人因：每次都要重新選人（不記住上一位），避免共用電腦時誤用前一位的名字；覆核清單自動排除調製者
+function fillStaff(k){
+  const el=$(k),keep=el.value,ex=k==='checker'?staff('maker'):'';
+  el.innerHTML='<option value="">— 請選擇 —</option>'+STAFF.map(n=>'<option'+(n===ex?' disabled':'')+'>'+esc(n)+(n===ex?'（調製者）':'')+'</option>').join('')+'<option value="__other">其他（自行輸入）</option>';
+  el.value=(keep&&keep!==ex)?keep:'';
+  if(k==='checker'&&!el.value)$('checkerOther').hidden=true;
+}
+function staff(k){const el=$(k);if(!el||!el.value)return '';return el.value==='__other'?$(k+'Other').value.trim():el.value}
+let records=[],stockTx=[];
+let campus='虎尾',tpl='C2753',sel=new Set([0]),cur=null,modalCb=null;
+try{}catch(e){}
+
+function toast(m,ok=true,action){const t=$('toast');t.textContent=m;t.style.background=ok?'#10b981':'#ef4444';t.classList.toggle('act',!!action);
+  if(action){const b=document.createElement('button');b.textContent=action.label;b.onclick=()=>{t.classList.remove('on','act');action.fn()};t.appendChild(b)}
+  t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on','act'),action?8000:3200)}
+function ask(title,msg,cb,yes='確認'){$('mTitle').textContent=title;$('mMsg').textContent=msg;$('mYes').textContent=yes;modalCb=cb;$('modal').classList.add('on')}
+$('mNo').onclick=()=>{$('modal').classList.remove('on');modalCb=null};
+$('mYes').onclick=()=>{$('modal').classList.remove('on');const c=modalCb;modalCb=null;c&&c()};
+
+const pad=n=>String(n).padStart(2,'0');
+const fmt=d=>d.getFullYear()+'/'+pad(d.getMonth()+1)+'/'+pad(d.getDate());
+const parseISO=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const isoToSlash=s=>s.replace(/-/g,'/');
+
+/* ---------- 庫存計算 ---------- */
+function events(c){
+  const ev=[];
+  stockTx.filter(t=>t.campus===c&&ITEMS[t.item]).forEach(t=>ev.push({date:t.date,at:t.createdAt||0,kind:t.kind,desc:(ITEMS[t.item]||'')+(t.note?'｜'+t.note:''),d:{tab:t.item==='tab'?+t.qty:0,sweet:t.item==='sweet'?+t.qty:0,plus:t.item==='plus'?+t.qty:0},ref:{type:'tx',id:t._id}}));
+  records.filter(r=>r.campus===c).forEach(r=>ev.push({date:r.prepDate,at:r.createdAt||0,kind:'臨調耗用',desc:r.volume+' mL｜調:'+(r.maker||'-')+' 覆:'+(r.checker||'-'),d:{tab:-r.tablets,sweet:-r.oraSweet,plus:-r.oraPlus},ref:{type:'rec',id:r._id}}));
+  ev.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.at-b.at);
+  const bal={tab:0,sweet:0,plus:0};
+  ev.forEach(e=>{for(const k in bal){bal[k]=n1(bal[k]+(+e.d[k]||0))}e.bal={...bal}});
+  return {ev,bal};
+}
+
+/* ---------- 調配計算 ---------- */
+function calculate(){
+  const v=parseFloat($('volume').value), pd=$('prepDate').value;
+  const prep=pd?parseISO(pd):new Date(); const bud=new Date(prep); bud.setDate(bud.getDate()+95);
+  const fp=fmt(prep), fb=fmt(bud);
+  $('sheet-prep-date').textContent=fp;$('sheet-bud-date').textContent=fb;
+  document.querySelectorAll('.lbl-prep').forEach(e=>e.textContent=fp);
+  document.querySelectorAll('.lbl-bud').forEach(e=>e.textContent=fb);
+  if(!(v>0)){
+    $('recipe-tabs').textContent='0 錠';$('recipe-bases').textContent='qs 0 mL';$('take-tabs').textContent='-';$('take-bases').textContent='-';$('sheet-total-vol').textContent='-';cur=null;
+  }else{
+    const tabs=n1(0.4*v), base=n1(v/2);
+    $('recipe-tabs').textContent=tabs+' 錠';$('recipe-bases').textContent='qs '+v+' mL (1:1 等比例)';
+    $('take-tabs').textContent=tabs+' 錠';$('take-bases').textContent=base+' / '+base+' mL';$('sheet-total-vol').textContent=v+' mL';
+    cur={campus,prepDate:fp,budDate:fb,volume:v,tablets:tabs,oraSweet:base,oraPlus:base};
+  }
+  // 人因：關鍵數字放大顯示、半錠以「½」提示，減少看錯小數點
+  const half=t=>t%1?Math.floor(t)+'½':String(t);
+  $('rTab').textContent=cur?half(cur.tablets):'–';$('rSw').textContent=cur?cur.oraSweet:'–';$('rPl').textContent=cur?cur.oraPlus:'–';
+  document.querySelectorAll('#quick button').forEach(b=>b.classList.toggle('on',+b.textContent===v));
+  const w=[];
+  if(v>500)w.push('⚠ 體積 '+v+' mL 超過 500 mL，請確認是否多打一個 0');
+  if(v>0&&v<10)w.push('⚠ 體積小於 10 mL，請確認單位是 mL');
+  if(cur&&cur.tablets%1)w.push('⚠ 需要 '+cur.tablets+' 錠（含半錠），請確認切錠');
+  if(pd){const diff=Math.round((parseISO(pd)-parseISO(todayISO()))/864e5);if(diff>0)w.push('⚠ 調配日期是未來日期');else if(diff<-3)w.push('⚠ 調配日期是 '+(-diff)+' 天前，BUD 會從該日起算');}
+  $('volWarn').textContent=w.join('\n');$('volWarn').style.whiteSpace='pre-line';
+  syncText();updateLabels();renderStockLine();
+}
+function syncText(){
+  const m=staff('maker')||'-',c=staff('checker')||'-';
+  document.querySelectorAll('.sgn-m').forEach(e=>e.textContent=m);
+  document.querySelectorAll('.sgn-c').forEach(e=>e.textContent=c);
+  $('sheet-drug-lot').textContent=$('drugLot').value||'-';$('sheet-water-lot').textContent=$('waterLot').value||'-';$('sheet-base-lot').textContent=$('baseLot').value||'-';
+  $('sheet-campus').textContent=campus+'院區';
+  $('staffWarn').textContent=(staff('maker')&&staff('maker').trim()===staff('checker').trim())?'⚠ 調製者與覆核者為同一人，請由另一位藥師覆核':'';
+}
+function renderStockLine(){
+  const {bal}=events(campus);
+  const need=cur?{tab:cur.tablets,sweet:cur.oraSweet,plus:cur.oraPlus}:null;
+  $('stockline').innerHTML='<b>'+esc(campus)+'院區目前庫存</b><br>'+Object.keys(ITEMS).map(k=>{
+    const short=need&&bal[k]<need[k];const low=bal[k]<LOW[k];
+    return esc(ITEMS[k])+'：<span class="'+(short||low?'low':'')+'">'+n1(bal[k])+' '+UNIT[k]+'</span>'+(need?' → 本次用 '+need[k]+(short?'（不足）':''):'');
+  }).join('<br>')+(need?'<br><span class="muted">Weimok 藥錠本次用 '+need.tab+' 錠（門診帳，不扣本系統庫存）</span>':'');
+}
+
+/* ---------- 標籤 ---------- */
+function gridDims(){return tpl==='C2753'?{r:11,c:4}:{r:6,c:3}}
+function renderGrid(){
+  const {r,c}=gridDims(),g=$('grid-visualizer');g.style.gridTemplateColumns='repeat('+c+',minmax(0,1fr))';
+  g.innerHTML=Array.from({length:r*c},(_,i)=>'<div class="grid-cell'+(sel.has(i)?' selected':'')+'" data-i="'+i+'">'+(Math.floor(i/c)+1)+'-'+(i%c+1)+'</div>').join('');
+  $('selCount').textContent=sel.size;
+}
+$('grid-visualizer').onclick=e=>{const el=e.target.closest('.grid-cell');if(!el)return;const i=+el.dataset.i;sel.has(i)?sel.delete(i):sel.add(i);el.classList.toggle('selected');$('selCount').textContent=sel.size;updateLabels()};
+document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const {r,c}=gridDims();sel.clear();if(b.dataset.g==='all')for(let i=0;i<r*c;i++)sel.add(i);if(b.dataset.g==='first')sel.add(0);renderGrid();updateLabels()});
+['C2753','L4567'].forEach(t=>$('tab-'+t).onclick=()=>{tpl=t;$('tab-C2753').classList.toggle('active',t==='C2753');$('tab-L4567').classList.toggle('active',t==='L4567');sel=new Set([0]);renderGrid();updateLabels()});
+function updateLabels(){
+  const s=$('a4-label-print-sheet'),{r,c}=gridDims();s.className=tpl==='C2753'?'grid-c2753':'grid-l4567';
+  const fp=$('sheet-prep-date').textContent,fb=$('sheet-bud-date').textContent,cls=tpl==='C2753'?'cell-c2753':'cell-l4567';
+  const lab=tpl==='C2753'
+    ?'<div class="inner"><div class="title">&lt;兒&gt; Weimok Susp. 8mg/mL</div><div class="details"><div class="spaced"><div><strong>調配日期：</strong>'+esc(fp)+'</div><div><strong>保存期限：</strong><span class="bud">'+esc(fb)+'</span></div><div><strong>已開封有效期限：</strong>__________ (4週)</div></div><div><strong>用法：</strong>每次 _______ mL，每日 _______ 次</div></div><div class="warning">⚠️ 服用前請搖勻 / 室溫避光保存</div></div>'
+    :'<div class="inner"><div class="title">【兒科】Weimok Oral Susp.</div><div class="details"><div style="margin-bottom:2px"><strong>濃度：</strong>Famotidine 8 mg/mL (需避光)</div><div class="spaced"><div><strong>調配日期：</strong>'+esc(fp)+'</div><div><strong>保存期限：</strong><span class="bud">'+esc(fb)+'</span></div><div><strong>已開封有效期限：</strong>________________ (4週)</div></div><div><strong>用法：</strong>每次 __________ mL，每日 __________ 次</div></div><div class="warning">⚠️ 服用前徹底搖勻 / 避光保存 / 請勿冷凍</div></div>';
+  s.innerHTML=Array.from({length:r*c},(_,i)=>'<div class="'+cls+'">'+(sel.has(i)?lab:'')+'</div>').join('');
+}
+
+/* ---------- 列印（Google 網頁可直接叫出印表機） ---------- */
+function doPrint(mode){
+  document.body.classList.add(mode);
+  setTimeout(()=>{try{window.print()}catch(e){toast('無法列印，請改用電腦版 Chrome / Edge',false)}
+    setTimeout(()=>document.body.classList.remove(mode),500)},50);
+}
+function printRecord(){doPrint('pm-record')}
+$('btnLabels').onclick=()=>{if(!sel.size)return toast('請至少選一個孔位',false);
+  // 人因：列印前提醒張數與印表機設定
+  ask('準備列印標籤','規格：'+tpl+'，共 '+sel.size+' 張\n請確認貼紙紙張已放入印表機。\n列印視窗中：邊界「無」、縮放「100%」',()=>doPrint('pm-labels'),'開始列印')};
+
+/* ---------- 儲存 ---------- */
+$('btnSave').onclick=()=>{
+  if(!cur)return toast('請先輸入正確的調配體積',false);
+  if(!staff('maker').trim()||!staff('checker').trim())return toast('請填寫調製與覆核藥師',false);
+  if(staff('maker').trim()===staff('checker').trim())return toast('調製者與覆核者不可為同一人',false);
+  const {bal}=events(campus),short=[];
+  if(bal.sweet<cur.oraSweet)short.push('Ora-Sweet');if(bal.plus<cur.oraPlus)short.push('Ora-Plus');
+  // 人因：讀回確認（read-back），儲存前把院區與關鍵數字再唸一次
+  ask('請覆核後儲存',
+    '院區：'+campus+'院區\n調配日期：'+cur.prepDate+'　BUD：'+cur.budDate+'\n總量：'+cur.volume+' mL\n藥錠：'+cur.tablets+' 錠　Ora-Sweet / Ora-Plus：各 '+cur.oraSweet+' mL\n調製：'+staff('maker')+'　覆核：'+staff('checker')+
+    (short.length?'\n\n⚠ '+short.join('、')+' 庫存不足，儲存後會變負數，請記得補登入庫':''),
+    saveRecord,'確認無誤，儲存');
+};
+async function saveRecord(){
+  const rec={...cur,campus,maker:staff('maker'),checker:staff('checker'),drugLot:$('drugLot').value,waterLot:$('waterLot').value,baseLot:$('baseLot').value,createdAt:Date.now()};
+  try{await db.collection('records').add(rec);toast('紀錄已儲存並扣除'+campus+'院區庫存');printRecord()}
+  catch(e){handleErr(e)}
+}
+function handleErr(e){toast('儲存失敗：'+((e&&e.message)||'請檢查網路後再試'),false)}
+
+/* ---------- 調配紀錄表格 ---------- */
+function renderRecords(){
+  const list=records.filter(r=>r.campus===campus).slice().sort((a,b)=>a.prepDate<b.prepDate?1:a.prepDate>b.prepDate?-1:(b.createdAt||0)-(a.createdAt||0));
+  $('recBody').innerHTML=list.length?list.map((r,i)=>'<tr><td>'+(list.length-i)+'</td><td>'+esc(r.prepDate)+'</td><td class="num"><b>'+esc(r.volume)+'</b></td><td class="num">'+esc(r.tablets)+'</td><td class="num">'+esc(r.oraSweet)+'</td><td class="num">'+esc(r.oraPlus)+'</td><td class="neg">'+esc(r.budDate)+'</td><td>'+esc(r.drugLot||'-')+'</td><td>調 '+esc(r.maker||'-')+' / 覆 '+esc(r.checker||'-')+'</td><td><button class="btn btn-danger btn-sm" data-del="rec" data-id="'+esc(r._id)+'">刪除</button></td></tr>').join('')
+    :'<tr><td colspan="10" class="empty">目前尚無調配紀錄</td></tr>';
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-del]');if(!b)return;
+  const col=b.dataset.del==='rec'?'records':'stock',id=b.dataset.id;
+  const src=(col==='records'?records:stockTx).find(x=>x._id===id);
+  ask('確定刪除',b.dataset.del==='rec'?'刪除這筆調配紀錄後，扣掉的庫存會自動回補。':'確定刪除這筆庫存異動嗎？',async()=>{
+    try{await db.collection(col).doc(id).delete();
+      // 人因：刪除後 8 秒內可復原，避免誤觸
+      toast('已刪除',true,src?{label:'復原',fn:async()=>{try{await db.collection(col).doc(id).set(strip(src));toast('已復原')}catch(err){handleErr(err)}}}:null)}
+    catch(err){handleErr(err)}},'刪除');
+});
+
+/* ---------- 庫存畫面 ---------- */
+function renderStock(){
+  const ym=todayISO().slice(0,7).replace('-','/');
+  $('cards').innerHTML=[campus].map(c=>{
+    const {ev,bal}=events(c);const mon=ev.filter(e=>e.kind==='臨調耗用'&&e.date.startsWith(ym));
+    const used={tab:0,sweet:0,plus:0};mon.forEach(e=>{for(const k in used)used[k]-=e.d[k]});
+    return '<div class="card cur"><h4>'+c+'院區 Ora 基劑庫存 <small>藥錠為門診帳，只統計用量</small></h4>'+Object.keys(ITEMS).map(k=>'<div class="meter"><span>'+ITEMS[k]+'</span><div><b class="'+(bal[k]<LOW[k]?'low':'')+'">'+n1(bal[k])+' <small style="font-size:14px">'+UNIT[k]+'</small></b> <span>本月耗用 '+n1(used[k])+'</span></div></div>').join('')+'<div class="meter"><span>Weimok 藥錠</span><div><b style="font-size:20px">本月用量 '+n1(used.tab)+' <small style="font-size:14px">錠</small></b> <span>門診帳，不列庫存</span></div></div><div class="cardfoot">本月臨調 '+mon.length+' 批；'+(bal.sweet<LOW.sweet||bal.plus<LOW.plus?'<b style="color:#b91c1c">有品項低於一批 120 mL 用量，請補貨</b>':'庫存足夠')+'</div></div>';
+  }).join('');
+  updatePreview();$('ledgerTitle').textContent=campus+'院區連續性耗用紀錄';
+  const {ev}=events(campus);
+  const months=[...new Set(ev.map(e=>e.date.slice(0,7)))].sort().reverse();
+  const keep=$('ledMonth').value;
+  $('ledMonth').innerHTML='<option value="">全部月份</option>'+months.map(m=>'<option'+(m===keep?' selected':'')+'>'+esc(m)+'</option>').join('');
+  const show=ev.filter(e=>!$('ledMonth').value||e.date.startsWith($('ledMonth').value)).reverse();
+  $('ledBody').innerHTML=show.length?show.map(e=>'<tr><td>'+esc(e.date)+'</td><td>'+esc(e.kind)+'</td><td style="text-align:left">'+esc(e.desc)+'</td>'+'<td class="num muted">'+(e.d.tab?n1(-e.d.tab):'')+'</td>'+['sweet','plus'].map(k=>'<td class="num '+(e.d[k]>0?'pos':e.d[k]<0?'neg':'')+'">'+sgn(e.d[k])+'</td>').join('')+['sweet','plus'].map(k=>'<td class="num'+(e.bal[k]<0?' neg':'')+'">'+n1(e.bal[k])+'</td>').join('')+'<td>'+(e.ref.type==='tx'?'<button class="btn btn-danger btn-sm" data-del="tx" data-id="'+esc(e.ref.id)+'">刪除</button>':'<span class="muted">見調配紀錄</span>')+'</td></tr>').join('')
+    :'<tr><td colspan="9" class="empty">尚無異動。請先用上方表單登記「期初庫存」。</td></tr>';
+}
+$('ledMonth').onchange=renderStock;
+$('stockForm').onsubmit=async e=>{
+  e.preventDefault();
+  const p=stockPlan();
+  if(!p)return toast('請輸入數量',false);
+  if(!p.qty)return toast('實點數量與帳面相同，不需調整');
+  const tx={campus,date:isoToSlash($('sDate').value||todayISO()),kind:p.kind,item:p.item,qty:p.qty,note:$('sNote').value+(p.counted!=null?'（實點 '+p.counted+'）':''),createdAt:Date.now()};
+  const go=async()=>{try{await db.collection('stock').add(tx);toast(campus+'院區 '+ITEMS[tx.item]+' '+sgn(tx.qty)+' '+UNIT[tx.item]+' 已登記');$('sQty').value='';$('sNote').value='';updatePreview()}catch(err){handleErr(err)}};
+  // 人因：大量異動（>1000）再確認一次，防多打 0
+  if(Math.abs(tx.qty)>1000)ask('數量較大，請確認',ITEMS[tx.item]+' '+sgn(tx.qty)+' '+UNIT[tx.item]+'\n結餘將變成 '+p.after+' '+UNIT[tx.item],go,'確認登記');else go();
+};
+// 人因：方向由「類別」決定，只輸入正數，不必自己算正負；盤點直接輸入實點數量，由系統算差額
+function stockPlan(){
+  const raw=parseFloat($('sQty').value);if(!(raw>=0))return null;
+  const item=$('sItem').value,k=$('sKind').value,amt=n1(raw*(+$('sUnit').value)),now=events(campus).bal[item];
+  let qty,counted=null;
+  if(k==='盤點'){counted=amt;qty=n1(amt-now)}else qty=k==='報廢/過期'?-amt:amt;
+  return {item,kind:k==='盤點'?'盤點調整':k,qty,counted,now,after:n1(now+qty)};
+}
+function updatePreview(){
+  const p=stockPlan(),it=$('sItem').value;
+  $('sQtyLbl').textContent=$('sKind').value==='盤點'?'實點數量':'數量（正數）';
+  const el=$('sPreview');el.textContent='';const b=document.createElement('b');b.textContent=campus+'院區';el.append('登記到 ',b,'｜'+ITEMS[it]+' 帳面 '+n1(events(campus).bal[it])+' '+UNIT[it]);
+  if(p&&$('sQty').value!=='')el.append(' → 異動 '+(sgn(p.qty)||'0')+'，登記後結餘 '+p.after+' '+UNIT[it]);
+}
+['sKind','sQty','sUnit'].forEach(k=>$(k).addEventListener('input',updatePreview));
+$('sItem').onchange=updatePreview;
+$('quick').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('volume').value=b.textContent;calculate()};
+
+/* ---------- 匯入舊版備份 ---------- */
+const strip=o=>{const c={...o};delete c._id;return c};
+$('btnImport').onclick=()=>$('importFile').click();
+$('importFile').onchange=ev=>{
+  const f=ev.target.files[0];ev.target.value='';if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    let data;try{data=JSON.parse(rd.result)}catch(e){return toast('不是正確的 JSON 備份檔',false)}
+    const old=Array.isArray(data);const recs=old?data:(data.records||[]);const stk=old?[]:(data.stock||[]);
+    ask('匯入備份',(old?'這是舊版（單機）備份，共 '+recs.length+' 筆調配紀錄，將歸入「'+campus+'院區」。':'共 '+recs.length+' 筆調配紀錄、'+stk.length+' 筆庫存異動。')+'\n相同的紀錄不會重複匯入。',async()=>{
+      const R=recs.map(r=>({_id:(old?'old-':'')+String(r.id??''),campus:r.campus||campus,prepDate:String(r.prepDate||''),budDate:String(r.budDate||''),volume:+r.volume||0,tablets:+r.tablets||0,oraSweet:+r.oraSweet||0,oraPlus:+r.oraPlus||0,maker:String(r.maker||''),checker:String(r.checker||''),drugLot:String(r.drugLot||''),waterLot:String(r.waterLot||''),baseLot:String(r.baseLot||''),createdAt:+r.createdAt||+r.id||Date.now()}));
+      const S=stk.map(t=>({_id:String(t.id||''),campus:String(t.campus||campus),date:String(t.date||''),kind:String(t.kind||'入庫'),item:['tab','sweet','plus'].includes(t.item)?t.item:'sweet',qty:+t.qty||0,note:String(t.note||''),createdAt:+t.createdAt||Date.now()}));
+      try{const n=await run('bulkImport',R,S);await reload();toast('已匯入 '+n+' 筆（重複的已略過）')}catch(e){handleErr(e)}
+    },'匯入');
+  };
+  rd.readAsText(f);
+};
+
+/* ---------- 院區 / 分頁 ---------- */
+function setCampus(c){campus=c;document.body.dataset.campus=c;$('campusTag').textContent=c+'院區';calculate();renderRecords();renderStock()}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));$('v-prep').classList.toggle('on',b.dataset.v==='prep');$('v-stock').classList.toggle('on',b.dataset.v==='stock')});
+$('volume').oninput=calculate;$('prepDate').onchange=calculate;
+['drugLot','waterLot','baseLot','makerOther','checkerOther'].forEach(k=>$(k).oninput=syncText);
+['maker','checker'].forEach(k=>$(k).onchange=()=>{$(k+'Other').hidden=$(k).value!=='__other';if(!$(k+'Other').hidden)$(k+'Other').focus();if(k==='maker')fillStaff('checker');syncText()});
+fillStaff('maker');fillStaff('checker');
+
+$('prepDate').value=todayISO();$('sDate').value=todayISO();
+renderGrid();setCampus(campus);
+
+/* ---------- 連線 Google 試算表 ---------- */
+const run=(fn,...a)=>new Promise((res,rej)=>{if(!window.google||!google.script)return rej(new Error('請用部署後的網址開啟'));google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...a)});
+db={collection:col=>({
+  add:async o=>{await run('upsert',col,'',o);await reload()},
+  doc:id=>({delete:async()=>{await run('remove',col,id);await reload()},set:async o=>{await run('upsert',col,id,o);await reload()}})
+})};
+let loading=false;
+async function reload(){
+  if(loading)return;loading=true;const sync=$('sync');
+  try{const d=await run('getAll');records=d.records||[];stockTx=d.stock||[];
+    if(d.sheetUrl){$('sheetLink').href=d.sheetUrl;$('sheetLink').hidden=false}
+    renderRecords();renderStock();renderStockLine();
+    const t=new Date();sync.textContent='已同步 '+pad(t.getHours())+':'+pad(t.getMinutes());sync.className='sync ok'}
+  catch(e){sync.textContent='連線失敗：'+(e&&e.message||'請重新整理');sync.className='sync bad'}
+  finally{loading=false}
+}
+$('btnReload').onclick=reload;
+reload();
+// 人因：每分鐘自動同步，回到這個分頁時也立刻同步，看到別人剛存的資料
+setInterval(()=>{if(!document.hidden)reload()},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)reload()});
+</script>
+</body>
+</html>
