@@ -56,6 +56,28 @@ nav button.on{color:var(--brand);font-weight:700}
 .poslist .nm{font-weight:700}.poslist .r{margin-left:auto;text-align:right;white-space:nowrap}
 .bar{height:7px;background:#e3e7e3;border-radius:9px;overflow:hidden;width:90px;display:inline-block;vertical-align:middle}
 .bar>span{display:block;height:100%;background:var(--brand)}
+.donuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:10px}
+.dn{background:#fff;border-radius:14px;padding:14px 10px;text-align:center;box-shadow:0 1px 0 var(--line);min-height:44px}
+.dn.big{grid-column:1/-1;display:flex;align-items:center;gap:22px;justify-content:center;flex-wrap:wrap;padding:18px}
+.ring{width:110px;height:110px;border-radius:50%;margin:0 auto 8px;position:relative;display:grid;place-items:center}
+.big .ring{width:170px;height:170px;margin:0}
+.ring::before{content:"";position:absolute;inset:16px;border-radius:50%;background:#fff}
+.big .ring::before{inset:24px}
+.ring b{position:relative;font-size:22px}
+.big .ring b{font-size:34px}
+.ring small{position:relative;display:block;font-size:12px;color:var(--muted);font-weight:400;text-align:center}
+.dn .t{font-weight:700;font-size:14.5px}
+.dn .m{font-size:12.5px;color:var(--muted);margin-top:2px}
+.keyrow{display:flex;flex-direction:column;gap:6px;font-size:14px;text-align:left}
+.keyrow i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.todo{margin-top:6px;font-size:13.5px;color:var(--ink)}
+.todo summary{cursor:pointer;color:#9A1B2E;font-weight:700;list-style:none}
+.todo summary::-webkit-details-marker{display:none}
+.todo ul{margin:6px 0 0;padding-left:18px;columns:2;column-gap:18px}
+.todo li{break-inside:avoid;margin-bottom:2px}
+@media(max-width:600px){.todo ul{columns:1}}
+.prow{cursor:pointer}.prow:hover td{background:#F4F7FB}
+.chip.sm{min-height:36px;padding:6px 12px;font-size:14px}
 .done-tag{background:var(--okbg);color:var(--ok);border-radius:8px;padding:2px 7px;font-size:12px;font-weight:700}
 .mine{background:#05438C;color:#fff;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;margin-left:6px}
 .back{color:var(--brand);font-weight:700;padding:6px 0;margin-bottom:6px;min-height:40px}
@@ -340,10 +362,22 @@ function vDiff(){
   rows.forEach(x=>{h+=`<tr><td>${esc(x.d.name)}<br><span class="muted">${esc(x.p.name.replace(/（.*/,''))}${x.d.s?'・'+esc(x.d.s):''}</span></td><td class="n">${x.l.q}</td><td class="n">${x.r.q}</td><td class="n"><span class="dtag ${x.df>0?'up':'dn'}">${x.df>0?'+':''}${x.df}</span></td></tr>`;});
   return h+'</table></div>';
 }
+function ring(f,n,big){const p=n?f/n*100:0;const c=p>=100?'#1F7A5A':'#05438C';
+  return `<div class="ring" style="background:conic-gradient(${c} 0 ${p}%,#e3e7e3 ${p}% 100%)"><b>${Math.round(p)}%<small>${f}/${n} 項</small></b></div>`;}
 function vProg(){
   let h=ctlBar()+`<div class="h2">${esc(rLabel(S.round))}盤點進度</div>`;
-  AREAS.forEach(a=>{h+=`<div class="card"><b>${esc(a.name)}</b><table>`;
-    a.pos.forEach(p=>{const s=posStat(p);const dn=doneOf(p);h+=`<tr><td>${esc(p.name)}<br><span class="muted">${esc(wkName(p,curWeek()))}</span></td><td class="n"><span class="bar" style="width:70px"><span style="width:${s.n?s.f/s.n*100:0}%"></span></span><br>${s.f}/${s.n}</td><td>${dn?`<span class="done-tag">✓ ${fmtT(dn.t)}</span><br><span class="muted">${esc(dn.en||'')}</span>`:'<span class="muted">未完成</span>'}</td></tr>`;});
+  let F=0,N=0,PD=0,PN=0;const per=AREAS.map(a=>{let f=0,n=0,dn=0;a.pos.forEach(p=>{const s=posStat(p);f+=s.f;n+=s.n;if(doneOf(p))dn++;});F+=f;N+=n;PD+=dn;PN+=a.pos.length;return {a,f,n,dn};});
+  const todoPos=AREAS.flatMap(a=>a.pos).filter(p=>{const s=posStat(p);return s.f<s.n;}).length;
+  h+=`<div class="donuts"><div class="dn big">${ring(F,N,1)}<div class="keyrow"><div class="t" style="font-size:17px">全院已盤品項</div>
+    <div><i style="background:#05438C"></i>已盤 ${F} 項</div><div><i style="background:#e3e7e3"></i>待盤 <b style="color:#9A1B2E">${N-F}</b> 項</div>
+    <div>位置完成 <b>${PD}</b> / ${PN}</div><div>還有待盤品項的位置：<b style="color:#9A1B2E">${todoPos}</b> 個</div></div></div>`;
+  per.forEach(o=>{h+=`<button class="dn" data-goarea="${o.a.id}">${ring(o.f,o.n)}<div class="t">${esc(o.a.name)}</div><div class="m">待盤 ${o.n-o.f} 項・位置完成 ${o.dn}/${o.a.pos.length}</div></button>`;});
+  h+=`</div>`;
+  h+=`<div class="row" style="margin:4px 0 10px;gap:8px"><button class="chip sm ${S.progTodo?'on':''}" id="progTodo">${S.progTodo?'✓ ':''}只看還沒盤完的位置</button></div>`;
+  AREAS.forEach(a=>{const ps=a.pos.filter(p=>{const s=posStat(p);return !S.progTodo||s.f<s.n;});if(!ps.length)return;
+    h+=`<div class="card"><b>${esc(a.name)}</b><table>`;
+    ps.forEach(p=>{const s=posStat(p);const dn=doneOf(p);const left=drugsAt(p).filter(d=>!recOf(p,d));
+      h+=`<tr class="prow" data-gopos="${p.id}"><td>${esc(p.name)}<br><span class="muted">${esc(wkName(p,curWeek()))}</span>${left.length&&left.length<s.n?`<details class="todo" onclick="event.stopPropagation()"><summary>▸ 待盤 ${left.length} 項（點開看）</summary><ul>${left.map(d=>`<li>${d.s?`<b>${esc(d.s)}</b> `:''}${esc(d.name)}</li>`).join('')}</ul></details>`:''}</td><td class="n" style="white-space:nowrap"><span class="bar" style="width:70px"><span style="width:${s.n?s.f/s.n*100:0}%"></span></span><br>${s.f}/${s.n}</td><td style="white-space:nowrap">${dn?`<span class="done-tag">✓ ${fmtT(dn.t)}</span><br><span class="muted">${esc(dn.en||'')}</span>`:s.f===0?'<span class="muted">未開始</span>':s.f<s.n?`<span style="color:#a76b00;font-weight:700">盤點中</span>`:'<span class="muted">待按完成</span>'}</td></tr>`;});
     h+='</table></div>';});
   if(isAdmin())h+=`<div class="card" style="border:1px solid #e7b4b9"><b style="color:#9A1B2E">清除本月盤點資料（只有管理者看得到）</b><div class="muted" style="margin:4px 0 10px">試盤後清掉 ${esc(rLabel(S.round))}的數量和完成標記；單位設定會保留。</div><button class="btn" style="background:#9A1B2E" id="wipe">清除 ${esc(rLabel(S.round))}資料…</button></div>`;
   return h;
@@ -363,6 +397,9 @@ function bind(){
   m.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{if(b.dataset.back==='home')S.area=null;S.pos=null;S.q='';render();scrollTo(0,0);});
   m.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{if(!S.emp)return loginSheet();keypad(POS[S.pos],+b.dataset.i);});
   const sb=$('#startBtn');if(sb)sb.onclick=()=>{if(!S.emp)return loginSheet();const p=POS[S.pos];const l=visibleList(p);let i=l.findIndex(d=>!recOf(p,d));if(i<0)i=0;if(l.length)keypad(p,i);};
+  m.querySelectorAll('[data-goarea]').forEach(x=>x.onclick=()=>{S.view='fill';S.area=x.dataset.goarea;S.pos=null;render();scrollTo(0,0);});
+  m.querySelectorAll('[data-gopos]').forEach(x=>x.onclick=()=>{S.view='fill';S.pos=x.dataset.gopos;S.area=POS[S.pos].area;S.q='';render();scrollTo(0,0);});
+  const pt=$('#progTodo');if(pt)pt.onclick=()=>{S.progTodo=!S.progTodo;render();};
   const ot=$('#onlyTodo');if(ot)ot.onclick=()=>{S.onlyTodo=!S.onlyTodo;render();};
   const q=$('#q');if(q)q.oninput=()=>{S.q=q.value;const c=q.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(c,c);};
   const rs=$('#roundSel');if(rs)rs.onchange=()=>{S.round=rs.value;render();};
