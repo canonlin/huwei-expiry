@@ -17,15 +17,31 @@ main{max-width:760px;margin:0 auto;padding:12px;padding-top:max(12px,env(safe-ar
 nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:30;padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;padding:10px 2px;font-size:15px;color:var(--muted);min-height:58px}
 nav button.on{color:var(--brand);font-weight:700}
-.hero{margin:-12px calc(50% - 50vw) 14px;background:linear-gradient(180deg,#E6EEF7,#F4F7FB);border-bottom:1px solid var(--line)}
-.hero .in{max-width:760px;margin:0 auto;padding:18px 16px 16px;display:flex;gap:14px;align-items:center}
-.hero img{width:60px;height:60px;border-radius:12px;background:#fff;padding:8px;object-fit:contain;box-shadow:0 2px 8px rgba(5,67,140,.15);flex:none}
-.hero h1{margin:0;font-family:"Noto Serif TC","Songti TC",serif;color:#05438C;font-size:clamp(24px,6vw,32px);letter-spacing:2px;line-height:1.15}
-.hero .s{font-size:13.5px;color:#3E86BD;font-weight:700;margin-top:3px}
-.hero .stats{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 16px;max-width:760px;margin:0 auto}
-.hero .st{background:#fff;border:1px solid var(--line);border-radius:12px;padding:7px 13px;min-width:96px}
-.hero .st b{display:block;font-size:21px;color:#05438C;font-variant-numeric:tabular-nums}
+.hero{position:relative;margin:-12px calc(50% - 50vw) 14px;background:linear-gradient(180deg,#E6EEF7 0%,#F4F7FB 100%);border-bottom:1px solid var(--line);overflow:hidden}
+.hero .in{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:stretch;min-height:300px}
+.hero .txt{padding:26px 16px 22px;display:flex;flex-direction:column;justify-content:center;position:relative;z-index:1}
+.hero .ph{position:relative;min-height:240px}
+.hero .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 70%;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 28%);mask-image:linear-gradient(90deg,transparent 0%,#000 28%)}
+.hero .ph .cap{position:absolute;right:12px;bottom:10px;background:rgba(5,67,140,.85);color:#fff;font-size:12px;border-radius:999px;padding:3px 10px}
+.hero .id{display:flex;align-items:center;gap:14px}
+.hero .id img{width:72px;height:72px;border-radius:14px;background:#fff;padding:5px;object-fit:contain;padding:10px;box-shadow:0 2px 10px rgba(5,67,140,.15);flex:none}
+.hero .id b{display:block;font-family:"Noto Serif TC","Songti TC",serif;font-size:clamp(20px,3.4vw,26px);color:#05438C;letter-spacing:2px;line-height:1.25}
+.hero .id .en{font-size:12.5px;color:var(--muted);letter-spacing:.3px}
+.hero .id .camp{display:inline-block;margin-top:4px;background:#05438C;color:#fff;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:700}
+.hero h2{margin:22px 0 4px;font-family:"Noto Serif TC","Songti TC",serif;font-size:clamp(30px,6vw,44px);line-height:1.1;letter-spacing:3px;color:#05438C;font-weight:900}
+.hero .sub2{font-size:14.5px;color:#3E86BD;font-weight:700;letter-spacing:.06em;margin-bottom:16px}
+.hero .stats{display:flex;gap:8px;flex-wrap:wrap}
+.hero .st{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 14px;min-width:100px;box-shadow:0 1px 0 var(--line)}
+.hero .st b{display:block;font-size:22px;line-height:1.15;color:#05438C;font-variant-numeric:tabular-nums}
 .hero .st span{font-size:12.5px;color:var(--muted)}
+.hero .st.warn{border-color:#e7b4b9;background:#F9E7EA}.hero .st.warn b{color:#9A1B2E}
+@media(max-width:700px){.hero .in{grid-template-columns:1fr;min-height:0}
+ .hero .ph{order:-1;min-height:0;height:190px}
+ .hero .ph img{-webkit-mask-image:linear-gradient(180deg,#000 55%,transparent 100%);mask-image:linear-gradient(180deg,#000 55%,transparent 100%);object-position:62% 72%}
+ .hero .ph .cap{bottom:auto;top:10px}
+ .hero .txt{margin-top:-40px;padding-top:0}
+ .hero .id img{width:64px;height:64px}}
 .ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13.5px;color:var(--muted);margin:0 2px 10px}
 .ctl select{font-size:14px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:#fff;color:#05438C;font-weight:700;min-height:34px}
 .ctl .sync{color:var(--red)}
@@ -261,8 +277,14 @@ function ctlBar(){return `<div class="ctl"><label>盤點月份 <select id="round
 function totals(){let F=0,N=0,D=0,P=0;AREAS.forEach(a=>a.pos.forEach(p=>{const s=posStat(p);F+=s.f;N+=s.n;P++;if(doneOf(p))D++;}));return {F,N,D,P};}
 function vHome(){
   const t=totals();
-  let h=`<section class="hero"><div class="in"><img src="../img/brand_logo_full.png" alt="NTUH YL"><div><h1>藥品數量盤點</h1><div class="s">台大醫院雲林分院・虎尾院區藥劑部</div></div></div>
-  <div class="stats"><div class="st"><b>${t.N?Math.round(t.F/t.N*100):0}%</b><span>${esc(rLabel(S.round))}已盤</span></div><div class="st"><b>${t.F}/${t.N}</b><span>品項</span></div><div class="st"><b>${t.D}/${t.P}</b><span>位置完成</span></div></div></section>`;
+  let h=`<section class="hero" aria-label="台大醫院雲林分院虎尾院區 藥品數量盤點"><div class="in">
+   <div class="txt">
+    <div class="id"><img src="../img/brand_logo_full.png" alt="NTUH YL 台大醫院雲林分院"><div><b>台大醫院雲林分院</b><span class="en">National Taiwan University Hospital Yunlin Branch</span><br><span class="camp">虎尾院區・藥劑部</span></div></div>
+    <h2>藥品數量盤點</h2><div class="sub2">1F 門診・B1 UD・B1 藥庫・無菌化療</div>
+    <div class="stats"><div class="st"><b>${t.N?Math.round(t.F/t.N*100):0}%</b><span>${esc(rLabel(S.round))}已盤</span></div><div class="st"><b>${t.F}/${t.N}</b><span>品項</span></div><div class="st"><b>${t.D}/${t.P}</b><span>位置完成</span></div></div>
+   </div>
+   <div class="ph"><img src="../img/brand_huwei.jpg" alt="台大醫院雲林分院虎尾院區"><span class="cap">虎尾院區</span></div>
+  </div></section>`;
   h+=ctlBar();
   const mine=AREAS.flatMap(a=>a.pos).filter(isMine);
   if(S.emp&&mine.length)h+=`<div class="card"><div style="font-weight:700;color:#05438C;margin-bottom:6px">${esc(S.emp.name)}，本週（第${curWeek()}週）你負責 ${mine.length} 個位置</div><div class="poslist">${mine.map(p=>{const s=posStat(p);return `<button data-pos="${p.id}"><span><span class="nm">${esc(p.name)}</span><br><span class="muted">${esc(p.areaName)}</span></span><span class="r muted">${s.f}/${s.n}</span></button>`;}).join('')}</div></div>`;
