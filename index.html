@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>虎尾藥局 效期管理</title>
+<title>ExpiRadar 跨區效期雷達｜虎尾藥局</title>
 <!-- build gh-2 -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap">
 <style>
@@ -164,6 +164,7 @@ textarea.copy{width:100%;height:120px;font-size:12px;margin-top:8px}
 .hero .id b{display:block;font-family:"Noto Serif TC","Songti TC",serif;font-size:clamp(20px,3.4vw,26px);color:#05438C;letter-spacing:2px;line-height:1.25}
 .hero .id .en{font-size:12.5px;color:var(--muted);letter-spacing:.3px}
 .hero .id .camp{display:inline-block;margin-top:4px;background:#05438C;color:#fff;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:700}
+.hero h2 .zh{font-size:.62em;font-weight:700;letter-spacing:.04em;white-space:nowrap}
 .hero h2{margin:22px 0 4px;font-family:"Noto Serif TC","Songti TC",serif;font-size:clamp(30px,6vw,44px);line-height:1.1;letter-spacing:3px;color:#05438C;font-weight:900}
 .hero .sub2{font-size:14.5px;color:#3E86BD;font-weight:700;letter-spacing:.06em;margin-bottom:16px}
 .hero .stats{display:flex;gap:8px;flex-wrap:wrap}
@@ -441,11 +442,11 @@ function doneOf(p){return S.done[p.area][S.round+'~'+p.id];}
 function vHome(){
   let F=0,N=0,PD=0,PN=0;AREAS.forEach(a=>a.pos.forEach(p=>{const s=posStat(p);F+=s.f;N+=s.n;PN++;if(doneOf(p))PD++;}));
   const soonN=allBatches().filter(x=>['x','r'].includes(lvl(x.b.e))).length;
-  let h=`<section class="hero" aria-label="台大醫院雲林分院虎尾院區 藥品效期管理"><div class="in">
+  let h=`<section class="hero" aria-label="台大醫院雲林分院虎尾院區 ExpiRadar 跨區效期雷達"><div class="in">
    <div class="txt">
     ${ctlBar("inhero")}
     <div class="id"><img src="img/brand_logo_full.png" alt="NTUH YL 台大醫院雲林分院"><div><b>台大醫院雲林分院</b><span class="en">National Taiwan University Hospital Yunlin Branch</span><br><span class="camp">虎尾院區・藥劑部</span></div></div>
-    <h2>藥品效期管理</h2><div class="sub2">1F 門診・B1 UD・B1 藥庫・無菌化療</div>
+    <h2>ExpiRadar <span class="zh">跨區效期雷達</span></h2><div class="sub2">1F 門診・B1 UD・B1 藥庫・無菌化療</div>
     <div class="stats"><div class="st"><b>${N?Math.round(F/N*100):0}%</b><span>全院已填</span></div><div class="st"><b>${PD}/${PN}</b><span>位置完成</span></div><div class="st ${soonN?'warn':''}"><b>${soonN}</b><span>3 個月內到期</span></div></div>
    </div>
    <div class="ph"><img src="img/brand_huwei.jpg" alt="台大醫院雲林分院虎尾院區"><span class="cap">虎尾院區</span></div>
