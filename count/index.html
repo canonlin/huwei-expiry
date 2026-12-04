@@ -313,8 +313,6 @@ function keypad(p,idx){
   function draw(){
     openSheet(`<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h3>${esc(d.name)}</h3><div class="muted">${esc(p.name)}${d.s?'・'+esc(d.s):''}　${idx+1}／${list.length}</div></div>
       <button class="gone" id="cancel">關閉</button></div>
-    <button class="vbtn ${V.on?'on':''}" id="vbtn">${V.on?'🔴 語音盤點中…（直接說數量，點這裡停止）':'🎤 語音盤點'}</button>
-    <div class="vtxt" id="vtxt">${V.on?'請說數量，例如「三十二」「兩盒五顆」「十二加八」「沒有」「跳過」':''}</div>
     <div class="disp"><span class="expr">${esc(exprTxt())||'&nbsp;'}</span><span class="tot">${total()}<small>${esc(uo.u)}</small></span></div>
     <div class="quick">${last&&last.q!=null?`<button id="same">同上次 ${last.q}</button>`:''}<button id="zero">0（沒有）</button>${uo.pack>1?`<button id="box" style="${st.box?'background:#05438C;color:#fff':''}">輸入${esc(uo.pu)}數（1${esc(uo.pu)}=${uo.pack}）</button>`:''}${isAdmin()?`<button id="unitBtn">單位：${esc(uo.u)}${uo.pack>1?'／'+esc(uo.pu)+uo.pack:''}</button>`:''}</div>
     <div class="kp">
@@ -325,7 +323,6 @@ function keypad(p,idx){
     </div>
     ${r?`<div class="row" style="margin-top:8px;justify-content:space-between"><span class="muted">已存：${esc(fmtQ(r.q,uo))}・${fmtT(r.t)} ${esc(r.en||'')}</span><button class="gone" id="del">刪除這筆</button></div>`:''}`);
     $('#cancel').onclick=()=>{vStop();closeSheet();};
-    $('#vbtn').onclick=()=>{if(V.on){vStop();vUI();$('#vtxt').textContent='';}else if(vStart()){vUI();$('#vtxt').textContent='請說數量，例如「三十二」「兩盒五顆」「十二加八」「沒有」「跳過」';}};
     document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>key(b.dataset.k));
     const sm=$('#same');if(sm)sm.onclick=()=>{st.parts=[];st.cur=String(last.q);st.box=false;save();};
     $('#zero').onclick=()=>{st.parts=[];st.cur='0';st.box=false;save();};
