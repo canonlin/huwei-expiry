@@ -139,8 +139,8 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
 .kp button{min-height:56px;border-radius:12px;background:#EEF2F6;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
 .kp button:active{background:#d9e2ec}
-.kp .op{background:#E6EEF7;color:#05438C;font-size:18px}
-.kp .ok{background:#05438C;color:#fff;font-size:18px;grid-row:span 2}
+.kp .op{background:#E6EEF7;color:#05438C;font-size:18px;grid-row:span 2;margin-bottom:6px}
+.kp .ok{background:#05438C;color:#fff;font-size:18px;grid-row:span 2;margin-top:6px}
 .kp .clr{background:#F9E7EA;color:#9A1B2E;font-size:16px}
 .vbtn{width:100%;border-radius:12px;padding:10px;min-height:50px;font-size:16px;font-weight:700;margin-bottom:8px;border:1.5px solid #05438C;color:#05438C;background:#fff}
 .vbtn.on{background:#9A1B2E;border-color:#9A1B2E;color:#fff;animation:vp 1.4s infinite}
@@ -319,10 +319,10 @@ function keypad(p,idx){
     <div class="disp"><span class="expr">${esc(exprTxt())||'&nbsp;'}</span><span class="tot">${total()}<small>${esc(uo.u)}</small></span></div>
     <div class="quick">${last&&last.q!=null?`<button id="same">同上次 ${last.q}</button>`:''}<button id="zero">0（沒有）</button>${uo.pack>1?`<button id="box" style="${st.box?'background:#05438C;color:#fff':''}">輸入${esc(uo.pu)}數（1${esc(uo.pu)}=${uo.pack}）</button>`:''}${isAdmin()?`<button id="unitBtn">單位：${esc(uo.u)}${uo.pack>1?'／'+esc(uo.pu)+uo.pack:''}</button>`:''}</div>
     <div class="kp">
-      ${[7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join('')}<button class="clr" data-k="C">清除</button>
-      ${[4,5,6].map(n=>`<button data-k="${n}">${n}</button>`).join('')}<button class="op" data-k="+">＋ 加一堆</button>
-      ${[1,2,3].map(n=>`<button data-k="${n}">${n}</button>`).join('')}<button class="ok" data-k="OK">確定<br>下一個 ›</button>
-      <button data-k="B">⌫</button><button data-k="0">0</button><button data-k="00">00</button>
+      ${[7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join('')}<button class="op" data-k="+">＋<br>加一堆</button>
+      ${[4,5,6].map(n=>`<button data-k="${n}">${n}</button>`).join('')}
+      ${[1,2,3].map(n=>`<button data-k="${n}">${n}</button>`).join('')}<button class="ok" data-k="OK">下一個<br><span style="font-size:34px;line-height:1">→</span></button>
+      <button class="clr" data-k="C">清除</button><button data-k="0">0</button><button data-k="B">⌫</button>
     </div>
     ${r?`<div class="row" style="margin-top:8px;justify-content:space-between"><span class="muted">已存：${esc(fmtQ(r.q,uo))}・${fmtT(r.t)} ${esc(r.en||'')}</span><button class="gone" id="del">刪除這筆</button></div>`:''}`);
     $('#cancel').onclick=()=>{vStop();closeSheet();};
@@ -399,7 +399,7 @@ function vHome(){
   h+=ctlBar();
   const mine=AREAS.flatMap(a=>a.pos).filter(isMine);
   if(S.emp&&mine.length)h+=`<div class="card"><div style="font-weight:700;color:#05438C;margin-bottom:6px">${esc(S.emp.name)}，本週（第${curWeek()}週）你負責 ${mine.length} 個位置</div><div class="poslist">${mine.map(p=>{const s=posStat(p);const dn=doneOf(p);return `<button class="${dn?'st-done':''}" data-pos="${p.id}"><span><span class="nm">${esc(p.name)}</span><br><span class="muted">${esc(p.areaName)}</span></span><span class="r">${dn?'<span class="stp done">✓ 已完成</span><br>':''}<span class="muted">${s.f}/${s.n}</span></span></button>`;}).join('')}</div></div>`;
-  h+=`<div class="banner">選區域 → 位置，照定位順序點數量。按「確定」會自動跳到下一個藥；同一格好幾堆用「＋ 加一堆」累加。</div>`;
+  h+=`<div class="banner">選區域 → 位置，照定位順序點數量。按「下一個 →」會存好並跳到下一個藥；同一格好幾堆用「＋ 加一堆」累加。</div>`;
   FLOORS.forEach(fl=>{let ff=0,fn=0;fl.areas.forEach(id=>AREAS.find(a=>a.id===id).pos.forEach(p=>{const s=posStat(p);ff+=s.f;fn+=s.n;}));
     h+=`<div class="floor"><b>${fl.name}</b><span>${fl.sub}</span><i></i><em>${fn?Math.round(ff/fn*100):0}%</em></div>`;
     fl.areas.map(id=>AREAS.find(a=>a.id===id)).forEach(a=>{let f=0,n=0;a.pos.forEach(p=>{const s=posStat(p);f+=s.f;n+=s.n;});
