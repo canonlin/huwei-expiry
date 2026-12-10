@@ -151,6 +151,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .vtxt{font-size:13.5px;color:var(--muted);margin:-4px 0 8px;min-height:18px}
 .vtxt b{color:#05438C}
 .quick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.quick .prevb{color:#555;border-style:dashed;padding:6px 10px}
 .quick button{border:1.5px solid var(--line);border-radius:10px;padding:6px 12px;min-height:40px;font-size:14px;font-weight:700;color:#05438C;background:#fff}
 .units{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
 .units button{min-height:46px;border-radius:10px;background:#EEF2F6;font-weight:700}
@@ -312,15 +313,15 @@ function keypad(p,idx){
   const list=visibleList(p);const d=list[idx];if(!d)return;
   const uo=unitOf(d);const r=recOf(p,d);const last=recOf(p,d,prevRound(S.round));
   const st={parts:[],cur:'',box:false};let fresh=true;const prevS=(S.prevSaved&&S.prevSaved.pos===p.id&&S.prevSaved.name!==d.name)?S.prevSaved:null;S.prevSaved=null;
-  if(r&&r.q!=null){st.cur=String(r.q);}
+  if(r&&r.q!=null){st.cur=String(r.q);st.pristine=true;}
   const total=()=>st.parts.reduce((a,x)=>a+x,0)+curVal();
   function curVal(){const v=parseInt(st.cur||'0',10)||0;return st.box&&uo.pack>1?v*uo.pack:v;}
   function exprTxt(){const ps=st.parts.map(String);if(st.cur)ps.push(st.box&&uo.pack>1?st.cur+uo.pu+'×'+uo.pack:st.cur);return ps.join(' ＋ ');}
   function draw(){
     openSheet(`${prevS?`<div class="prevok">✓ 上一個 ${esc(prevS.name)} 已存 ${prevS.q} ${esc(prevS.u)}</div>`:''}<div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px"><div class="dname${fresh?' flash':''}"><span class="dno">第 ${idx+1}／${list.length} 項</span><h3>${esc(d.name)}</h3><div class="muted">${esc(p.name)}${d.s?'・'+esc(d.s):''}</div></div>
       <button class="gone" id="cancel">關閉</button></div>`+(fresh=false,'')+`
-    <div class="disp"><span class="expr">${esc(exprTxt())||'&nbsp;'}</span><span class="tot">${total()}<small>${esc(uo.u)}</small></span></div>
-    <div class="quick">${last&&last.q!=null?`<button id="same">同上次 ${last.q}</button>`:''}<button id="zero">0（沒有）</button>${uo.pack>1?`<button id="box" style="${st.box?'background:#05438C;color:#fff':''}">輸入${esc(uo.pu)}數（1${esc(uo.pu)}=${uo.pack}）</button>`:''}${isAdmin()?`<button id="unitBtn">單位：${esc(uo.u)}${uo.pack>1?'／'+esc(uo.pu)+uo.pack:''}</button>`:''}</div>
+    <div class="disp"><span class="expr">${st.pristine?'已存的數量・直接打數字會取代':(esc(exprTxt())||'&nbsp;')}</span><span class="tot">${total()}<small>${esc(uo.u)}</small></span></div>
+    <div class="quick">${idx>0&&!S.onlyTodo?`<button id="prevBtn" class="prevb">‹ 上一個</button>`:''}${last&&last.q!=null?`<button id="same">同上次 ${last.q}</button>`:''}<button id="zero">0（沒有）</button>${uo.pack>1?`<button id="box" style="${st.box?'background:#05438C;color:#fff':''}">輸入${esc(uo.pu)}數（1${esc(uo.pu)}=${uo.pack}）</button>`:''}${isAdmin()?`<button id="unitBtn">單位：${esc(uo.u)}${uo.pack>1?'／'+esc(uo.pu)+uo.pack:''}</button>`:''}</div>
     <div class="kp">
       ${[7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join('')}<button class="op" data-k="+">＋<br>加一堆</button>
       ${[4,5,6].map(n=>`<button data-k="${n}">${n}</button>`).join('')}
@@ -330,6 +331,7 @@ function keypad(p,idx){
     ${r?`<div class="row" style="margin-top:8px;justify-content:space-between"><span class="muted">已存：${esc(fmtQ(r.q,uo))}・${fmtT(r.t)} ${esc(r.en||'')}</span><button class="gone" id="del">刪除這筆</button></div>`:''}`);
     $('#cancel').onclick=()=>{vStop();closeSheet();};
     document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>key(b.dataset.k));
+    const pb=$('#prevBtn');if(pb)pb.onclick=()=>keypad(p,idx-1);
     const sm=$('#same');if(sm)sm.onclick=()=>{st.parts=[];st.cur=String(last.q);st.box=false;save();};
     $('#zero').onclick=()=>{st.parts=[];st.cur='0';st.box=false;save();};
     const bx=$('#box');if(bx)bx.onclick=()=>{st.box=!st.box;draw();};
@@ -337,12 +339,12 @@ function keypad(p,idx){
     const dl=$('#del');if(dl)dl.onclick=()=>{put('cnt/'+rid(p,d),null,S.cnt,rid(p,d)).then(()=>{toast('已刪除');closeSheet();}).catch(()=>{});};
     document.onkeydown=e=>{if(/^[0-9]$/.test(e.key))key(e.key);else if(e.key==='Enter')key('OK');else if(e.key==='Backspace')key('B');else if(e.key==='+')key('+');else if(e.key==='Escape'){vStop();closeSheet();}};
   }
-  function key(k){
+  function key(k){const pr=st.pristine&&k!=='OK';if(k!=='OK')st.pristine=false;if(pr&&k==='B'){st.cur='';draw();return;}
     if(k==='C'){st.parts=[];st.cur='';}
     else if(k==='B'){st.cur=st.cur.slice(0,-1);}
     else if(k==='+'){if(st.cur){st.parts.push(curVal());st.cur='';st.box=false;}}
     else if(k==='OK'){save();return;}
-    else{if(st.cur==='0')st.cur='';if((st.cur+k).length<=6)st.cur+=k;}
+    else{if(pr&&!st.parts.length)st.cur='';if(st.cur==='0')st.cur='';if((st.cur+k).length<=6)st.cur+=k;}
     draw();
   }
   V.h=alts=>{let r0=null,t0=alts[0];for(const a of alts){const x=parseSpeech(a,uo);if(x){r0=x;t0=a;break;}}
