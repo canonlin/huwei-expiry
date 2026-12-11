@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>虎尾藥局 數量盤點</title>
+<title>🔢 數量盤點｜虎尾藥局</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap">
 <style>
 /* 數量盤點：沿用效期系統的版面與配色（務必告知藍） */
@@ -29,6 +29,9 @@ nav button.on{color:var(--brand);font-weight:700}
 .hero .id b{display:block;font-family:"Noto Serif TC","Songti TC",serif;font-size:clamp(20px,3.4vw,26px);color:#05438C;letter-spacing:2px;line-height:1.25}
 .hero .id .en{font-size:12.5px;color:var(--muted);letter-spacing:.3px}
 .hero .id .camp{display:inline-block;margin-top:4px;background:#05438C;color:#fff;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:700}
+.eyebrow{margin-top:20px;font-size:12px;font-weight:800;letter-spacing:.32em;color:#3E86BD}
+.notexp{display:inline-flex;align-self:flex-start;gap:4px;margin:-8px 0 14px;font-size:13px;color:var(--muted);border-left:3px solid #F2B705;padding:2px 0 2px 8px}.notexp a{color:#05438C;font-weight:700;text-decoration:none}
+.hero h2.ch2{display:flex;align-items:center;gap:12px;margin-top:6px}.cicon{width:clamp(46px,8vw,60px);height:clamp(46px,8vw,60px);flex:none}
 .hero h2{margin:22px 0 4px;font-family:"Noto Serif TC","Songti TC",serif;font-size:clamp(30px,6vw,44px);line-height:1.1;letter-spacing:3px;color:#05438C;font-weight:900}
 .hero .sub2{font-size:14.5px;color:#3E86BD;font-weight:700;letter-spacing:.06em;margin-bottom:16px}
 .hero .stats{display:flex;gap:8px;flex-wrap:wrap}
@@ -396,7 +399,7 @@ function vHome(){
   let h=`<section class="hero" aria-label="台大醫院雲林分院虎尾院區 藥品數量盤點"><div class="in">
    <div class="txt">
     <div class="id"><img src="../img/brand_logo_full.png" alt="NTUH YL 台大醫院雲林分院"><div><b>台大醫院雲林分院</b><span class="en">National Taiwan University Hospital Yunlin Branch</span><br><span class="camp">虎尾院區・藥劑部</span></div></div>
-    <h2>藥品數量盤點</h2><div class="sub2">1F 門診・B1 UD・B1 藥庫・無菌化療</div>
+    <div class="eyebrow">MONTHLY STOCK COUNT</div><h2 class="ch2"><svg class="cicon" viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" fill="#05438C"/><rect x="15" y="12" width="34" height="42" rx="5" fill="#fff"/><rect x="24" y="8" width="16" height="8" rx="3" fill="#F2B705"/><text x="32" y="33" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="900" fill="#05438C">123</text><g stroke="#05438C" stroke-width="2.6" stroke-linecap="round"><line x1="21" y1="40" x2="21" y2="48"/><line x1="25" y1="40" x2="25" y2="48"/><line x1="29" y1="40" x2="29" y2="48"/><line x1="33" y1="40" x2="33" y2="48"/><line x1="19" y1="47" x2="36" y2="41"/></g><circle cx="42" cy="44" r="4" fill="#F2B705"/></svg><span>藥品數量盤點</span></h2><div class="sub2">1F 門診・B1 UD・B1 藥庫・無菌化療</div><div class="notexp">每月點數量用｜查效期請到 <a href="../">ExpiRadar 效期雷達 ›</a></div>
     <div class="stats"><div class="st"><b>${t.N?Math.round(t.F/t.N*100):0}%</b><span>${esc(rLabel(S.round))}已盤</span></div><div class="st"><b>${t.F}/${t.N}</b><span>品項</span></div><div class="st"><b>${t.D}/${t.P}</b><span>位置完成</span></div></div>
    </div>
    <div class="ph"><img src="../img/brand_huwei.jpg" alt="台大醫院雲林分院虎尾院區"><span class="cap">虎尾院區</span></div>
