@@ -50,6 +50,7 @@ nav button.on{color:var(--brand);font-weight:700}
 .ctl .sync{color:var(--red)}
 .h2{font-size:17px;font-weight:700;margin:4px 2px 10px}
 .muted{color:var(--muted);font-size:13px}
+.mapwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:6px}.fmap{width:100%;min-width:660px;display:block}.fmap .zn{cursor:pointer}.fmap .zn:hover rect:first-child,.fmap .zn:focus rect:first-child{stroke-width:4}.fmap .zl{font:700 19px system-ui,-apple-system,"Noto Sans TC",sans-serif;fill:#10263f}.fmap .zs{font:600 15px system-ui,sans-serif;fill:#55657a}.fmap .zg{font:600 18px system-ui,sans-serif;fill:#8a949e}@media(min-width:760px){.maphint{display:none}}.dinp{padding:8px;border:1px solid var(--line);border-radius:10px;font-size:16px}
 .card{background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:0 1px 0 var(--line)}
 .banner{border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:14px;line-height:1.5;background:var(--brand2);color:#05438C}
 .floor{display:flex;align-items:baseline;gap:10px;margin:18px 2px 8px}
@@ -394,6 +395,82 @@ function ctlBar(){return `<div class="ctl"><label>盤點月份 <select id="round
   ${S.emp?`<span>｜${esc(S.emp.name)}（${esc(S.emp.id)}）</span><button class="gone" id="empBtn" style="min-height:32px;padding:2px 8px">換人</button>`:`<button class="btn" id="empBtn" style="min-height:34px;padding:4px 12px">員工登錄</button>`}
   ${S.sync?`<span class="sync">${esc(S.sync)}</span>`:''}</div>`;}
 function totals(){let F=0,N=0,D=0,P=0;AREAS.forEach(a=>a.pos.forEach(p=>{const s=posStat(p);F+=s.f;N+=s.n;P++;if(doneOf(p))D++;}));return {F,N,D,P};}
+
+/* ---------- 1F 平面圖 ---------- */
+const MAP1F=[
+ {l:'前台',x:10,y:150,w:80,h:300,g:1},
+ {l:'DI 藥品諮詢',x:100,y:28,w:160,h:50,g:1},
+ {l:'冰箱 V',x:100,y:92,w:160,h:52,pos:['1F-FV']},
+ {l:'CK 台',x:220,y:150,w:72,h:46,g:1},
+ {l:'小紅後方・外用',x:330,y:20,w:440,h:52,pos:['1F-XHB']},
+ {l:'口服 UD 台',x:330,y:84,w:255,h:100,pos:['UD-OR','UD-ORA','UD-ORU','UD-ORL']},
+ {l:'小紅（右下方）',x:590,y:84,w:180,h:100,pos:['1F-XHR']},
+ {l:'智慧調劑台 S1–S6',parts:[[300,195,40,200,'S1'],[340,195,420,40,'S2　S3　S4　S5'],[760,195,40,200,'S6']],lx:550,ly:262,pos:['1F-S']},
+ {l:'冰箱 C',x:100,y:210,w:150,h:52,pos:['1F-FC']},
+ {l:'冰箱 D',x:100,y:268,w:150,h:52,pos:['1F-FD']},
+ {l:'高價 G 櫃',x:175,y:328,w:120,h:52,pos:['1F-G']},
+ {l:'中島',x:455,y:315,w:200,h:56,pos:['1F-ISL']},
+ {l:'冰箱 B',x:100,y:400,w:115,h:52,pos:['1F-FB']},
+ {l:'冰箱 A',x:220,y:400,w:135,h:52,pos:['1F-FA']},
+ {l:'Pandora C／D',x:395,y:408,w:205,h:52,pos:['1F-PC','1F-PD']},
+ {l:'外用藥櫃',x:615,y:408,w:180,h:46,pos:['1F-E']},
+ {l:'Pandora A',x:470,y:470,w:150,h:56,pos:['UD-PA']},
+ {l:'Pandora B',x:625,y:470,w:150,h:56,pos:['UD-PB']},
+ {l:'HIV 區',x:805,y:20,w:70,h:120,pos:['1F-HIV']},
+ {l:'儲藥櫃',x:882,y:20,w:113,h:330,pos:['1F-ST1','1F-ST2','1F-ST3','1F-ST4','1F-ST5','1F-STL','1F-STW1','1F-STW2']},
+ {l:'裸錠區',x:882,y:360,w:113,h:80,pos:['1F-NTL','1F-NTR']},
+ {l:'針抽',l2:'S1–S6',x:330,y:530,w:62,h:130,pos:['UD-SD']},
+ {l:'針抽 R-6～R-11',x:396,y:600,w:204,h:56,pos:['UD-RD']},
+ {l:'抗生素層架 R-1～R-4',x:330,y:662,w:270,h:54,pos:['UD-ABX']},
+ {l:'藥水區',x:788,y:520,w:48,h:130,pos:['1F-SY'],v:1},
+ {l:'針劑抽屜 Q6–Q11',x:610,y:590,w:172,h:56,pos:['1F-Q']},
+ {l:'一般針劑架',x:610,y:652,w:172,h:56,pos:['1F-INJ']},
+ {l:'點滴 ㄅ',x:848,y:470,w:147,h:44,pos:['UD-IVB']},
+ {l:'點滴 ㄆ',x:848,y:518,w:147,h:44,pos:['UD-IVP']},
+ {l:'點滴 ㄇ',x:848,y:566,w:147,h:44,pos:['UD-IVM']},
+ {l:'點滴 ㄈ・針劑',x:848,y:614,w:147,h:44,pos:['UD-IVFI']},
+ {l:'點滴 ㄈ・口服',x:822,y:662,w:173,h:46,pos:['1F-IVFO']}];
+function zoneStat(z){let f=0,n=0,d=0;(z.pos||[]).forEach(id=>{const p=POS[id];if(!p)return;const s=posStat(p);f+=s.f;n+=s.n;if(doneOf(p))d++;});return {f,n,d,all:z.pos&&z.pos.length&&d===z.pos.filter(id=>POS[id]).length};}
+function map1F(){
+  let s='<svg viewBox="0 0 1000 720" class="fmap" role="img" aria-label="1F 平面圖">';
+  s+='<rect x="2" y="2" width="996" height="716" rx="14" fill="#F7F9FC" stroke="#D3E0E2"/>';
+  MAP1F.forEach((z,i)=>{
+    if(z.g){s+=`<g><rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="8" fill="#EEF0F2" stroke="#C9CED3" stroke-dasharray="5 4"/><text x="${z.x+z.w/2}" y="${z.y+z.h/2+7}" text-anchor="middle" class="zg">${z.l}</text></g>`;return;}
+    const st=zoneStat(z);const pct=st.n?st.f/st.n:0;
+    if(z.parts){const fill0=st.all?'#DDF1E6':pct>0?'#E6EEF7':'#fff',sk=st.all?'#1F7A5A':'#05438C';
+      s+=`<g class="zn" data-zone="${i}" tabindex="0" role="button" aria-label="${z.l}">`+z.parts.map(([x,y,w,hh,t])=>`<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="8" fill="${fill0}" stroke="${sk}" stroke-width="2"/><text x="${x+w/2}" y="${y+hh/2+6}" text-anchor="middle" class="zs" style="font-weight:700">${t}</text>`).join('')+
+      `<rect x="${z.lx-110}" y="${z.ly-30}" width="220" height="62" rx="10" fill="${fill0}" stroke="${sk}" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${z.lx}" y="${z.ly-3}" text-anchor="middle" class="zl">${st.all?'✓ ':''}${z.l}</text><text x="${z.lx}" y="${z.ly+21}" text-anchor="middle" class="zs">${st.f}/${st.n}</text></g>`;return;}
+    const fill=st.all?'#DDF1E6':pct>0?'#E6EEF7':'#fff',stroke=st.all?'#1F7A5A':'#05438C';
+    const cx=z.x+z.w/2,cy=z.y+z.h/2;
+    s+=`<g class="zn" data-zone="${i}" tabindex="0" role="button" aria-label="${z.l}"><rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="9" fill="${fill}" stroke="${stroke}" stroke-width="${st.all?3:2}"/>`;
+    if(pct>0&&!st.all)s+=`<rect x="${z.x+6}" y="${z.y+z.h-9}" width="${(z.w-12)*pct}" height="5" rx="2.5" fill="#05438C"/>`;
+    if(z.l2)s+=`<text x="${cx}" y="${cy-18}" text-anchor="middle" class="zl">${z.l}</text><text x="${cx}" y="${cy+6}" text-anchor="middle" class="zl" style="font-size:15px">${z.l2}</text><text x="${cx}" y="${cy+30}" text-anchor="middle" class="zs">${st.f}/${st.n}</text>`;
+    else if(z.v)s+=`<text x="${cx}" y="${z.y+30}" text-anchor="middle" class="zl" style="writing-mode:vertical-rl">${z.l}</text>`;
+    else s+=`<text x="${cx}" y="${cy+(z.h>50?-2:4)}" text-anchor="middle" class="zl">${st.all?'✓ ':''}${z.l}</text>`;
+    if(!z.v&&!z.l2&&z.h>50)s+=`<text x="${cx}" y="${cy+20}" text-anchor="middle" class="zs">${st.f}/${st.n}${z.pos.length>1?'・'+z.pos.length+' 個位置':''}</text>`;
+    s+='</g>';});
+  return s+'</svg>';}
+function zoneSheet(i){const z=MAP1F[i];const ps=z.pos.map(id=>POS[id]).filter(Boolean);
+  if(ps.length===1){S.pos=ps[0].id;S.area=ps[0].area;S.q='';render();scrollTo(0,0);return;}
+  openSheet(`<div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(z.l)}</h3><button class="gone" id="zClose">關閉</button></div><div class="muted" style="margin:4px 0 10px">選要盤的位置</div><div class="poslist">${ps.map(p=>{const s=posStat(p);const dn=doneOf(p);return `<button class="${dn?'st-done':''}" data-zpos="${p.id}"><span><span class="nm">${esc(p.name)}</span>${isMine(p)?'<span class="mine">我的</span>':''}<br><span class="muted">${wkName(p,curWeek())?'本週：'+esc(wkName(p,curWeek())):''}</span></span><span class="r">${dn?'<span class="stp done">✓ 已完成</span><br>':''}<span class="muted">${s.f}/${s.n}</span></span></button>`;}).join('')}</div>`);
+  $('#zClose').onclick=closeSheet;
+  document.querySelectorAll('[data-zpos]').forEach(b=>b.onclick=()=>{closeSheet();S.pos=b.dataset.zpos;S.area=POS[S.pos].area;S.q='';render();scrollTo(0,0);});}
+/* ---------- 依日期匯出 ---------- */
+function dstr(t){const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function exportByDate(){
+  const a=$('#dFrom').value,b=$('#dTo').value||a;if(!a){toast('請先選日期');return;}
+  const lo=a<b?a:b,hi=a<b?b:a;const rows=[];
+  const idx={};AREAS.forEach(ar=>ar.pos.forEach(p=>drugsAt(p).forEach(d=>{idx[p.id+'~'+d.k]={p,d};})));
+  Object.entries(S.cnt).forEach(([k,r])=>{if(!r||r.q==null||!r.t)return;const ds=dstr(r.t);if(ds<lo||ds>hi)return;const m=k.match(/^([^~]+)~(.+)$/);const x=m&&idx[m[2]];if(!x)return;rows.push({x,r,ds});});
+  if(!rows.length){toast('這段日期沒有盤點資料');return;}
+  const g={};rows.forEach(({x,r})=>{const c=x.d.c;const kk=c?'c:'+c:keyOf(x.d.name);const o=g[kk]=g[kk]||{c:c||'',n:x.d.name,u:unitOf(x.d).u,t:0,np:0};o.t+=r.q;o.np++;});
+  const wb=XLSX.utils.book_new();
+  const s1=XLSX.utils.aoa_to_sheet([['八碼','藥品','單位','總量','幾個位置']].concat(Object.values(g).sort((p,q)=>p.n.localeCompare(q.n)).map(o=>[o.c,o.n,o.u,o.t,o.np])));s1['!cols']=[{wch:10},{wch:40},{wch:6},{wch:8},{wch:8}];
+  XLSX.utils.book_append_sheet(wb,s1,'依八碼加總');
+  const s2=XLSX.utils.aoa_to_sheet([['日期','時間','區域','位置','儲位/層','八碼','藥品','數量','單位','輸入算式','盤點月份','盤點人','員編']].concat(rows.sort((p,q)=>p.r.t-q.r.t).map(({x,r,ds})=>[ds,new Date(r.t).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false}),shortA(x.p.areaName),x.p.name,x.d.s,x.d.c||'',x.d.name,r.q,unitOf(x.d).u,r.expr||'',r.round||'',r.en||'',r.eid||''])));
+  s2['!cols']=[{wch:11},{wch:7},{wch:12},{wch:24},{wch:12},{wch:10},{wch:40},{wch:8},{wch:6},{wch:14},{wch:9},{wch:8},{wch:8}];
+  XLSX.utils.book_append_sheet(wb,s2,'明細');
+  saveWb(wb,'虎尾藥局數量盤點_依日期_'+(lo===hi?lo:lo+'至'+hi)+'.xlsx');}
 function vHome(){
   const t=totals();
   let h=`<section class="hero" aria-label="台大醫院雲林分院虎尾院區 藥品數量盤點"><div class="in">
@@ -407,6 +484,7 @@ function vHome(){
   h+=ctlBar();
   const mine=AREAS.flatMap(a=>a.pos).filter(isMine);
   if(S.emp&&mine.length)h+=`<div class="card"><div style="font-weight:700;color:#05438C;margin-bottom:6px">${esc(S.emp.name)}，本週（第${curWeek()}週）你負責 ${mine.length} 個位置</div><div class="poslist">${mine.map(p=>{const s=posStat(p);const dn=doneOf(p);return `<button class="${dn?'st-done':''}" data-pos="${p.id}"><span><span class="nm">${esc(p.name)}</span><br><span class="muted">${esc(p.areaName)}</span></span><span class="r">${dn?'<span class="stp done">✓ 已完成</span><br>':''}<span class="muted">${s.f}/${s.n}</span></span></button>`;}).join('')}</div></div>`;
+  h+=`<div class="card mapcard"><div class="row" style="justify-content:space-between;align-items:baseline"><b style="color:#05438C">🗺 1F 平面圖</b><span class="muted" style="font-size:13px">點區塊直接進入要盤的位置</span></div><div class="mapwrap">${map1F()}</div><div class="muted maphint" style="font-size:12px;margin-top:4px">手機可左右滑動看整張圖・</div><div class="muted" style="font-size:12px;margin-top:2px">白色＝還沒盤・淡藍＋藍條＝盤到一半・綠色＝位置都按了完成</div></div>`;
   h+=`<div class="banner">選區域 → 位置，照定位順序點數量。按「下一個 →」會存好並跳到下一個藥；同一格好幾堆用「＋ 加一堆」累加。</div>`;
   FLOORS.forEach(fl=>{let ff=0,fn=0;fl.areas.forEach(id=>AREAS.find(a=>a.id===id).pos.forEach(p=>{const s=posStat(p);ff+=s.f;fn+=s.n;}));
     h+=`<div class="floor"><b>${fl.name}</b><span>${fl.sub}</span><i></i><em>${fn?Math.round(ff/fn*100):0}%</em></div>`;
@@ -450,7 +528,7 @@ function vDrug(){
   const g={};allRows().forEach(x=>{const k=keyOf(x.d.name);(g[k]=g[k]||{name:x.d.name,rows:[],sum:0}).rows.push(x);g[k].sum+=x.r.q||0;});
   const q=S.q.trim().toLowerCase();let ks=Object.keys(g).filter(k=>!q||g[k].name.toLowerCase().includes(q)).sort((a,b)=>g[a].name.localeCompare(g[b].name));
   let h=ctlBar()+`<div class="h2">全院加總（${esc(rLabel(S.round))}）</div><input class="search" id="q" placeholder="搜尋藥名" value="${esc(S.q)}">
-  <div class="row" style="margin-bottom:10px"><button class="btn" id="xl">⬇ 匯出全院 Excel</button></div><div class="muted" style="margin:-4px 2px 10px">第一張表每個區域一欄，一眼看出差在哪一區；後面每區一張明細，並標出疑似多打／少打 0 的格子。各區域、各位置也可以在自己的頁面單獨匯出。</div>`;
+  <div class="row" style="margin-bottom:10px"><button class="btn" id="xl">⬇ 匯出全院 Excel</button></div><div class="card"><b style="color:#05438C">依盤點日期匯出</b><div class="muted" style="font-size:13px;margin:2px 0 8px">選一天或一段日期，下載那幾天輸入的數量（依八碼加總＋明細）</div><div class="row" style="gap:6px;flex-wrap:wrap"><input type="date" id="dFrom" value="${dstr(Date.now())}" class="dinp"> 到 <input type="date" id="dTo" value="${dstr(Date.now())}" class="dinp"><button class="btn" id="xlDate">⬇ 下載</button></div></div><div class="muted" style="margin:-4px 2px 10px">第一張表每個區域一欄，一眼看出差在哪一區；後面每區一張明細，並標出疑似多打／少打 0 的格子。各區域、各位置也可以在自己的頁面單獨匯出。</div>`;
   if(!ks.length)return h+'<div class="empty">還沒有盤點資料</div>';
   ks.slice(0,400).forEach(k=>{const x=g[k];const uo=unitOf(x.rows[0].d);
     h+=`<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(x.name)}</b><b style="font-size:20px;color:#05438C">${x.sum} ${esc(uo.u)}</b></div>
@@ -506,6 +584,8 @@ function bind(){
   const sb=$('#startBtn');if(sb)sb.onclick=()=>{if(!S.emp)return loginSheet();const p=POS[S.pos];const l=visibleList(p);let i=l.findIndex(d=>!recOf(p,d));if(i<0)i=0;if(l.length)keypad(p,i);};
   m.querySelectorAll('[data-goarea]').forEach(x=>x.onclick=()=>{S.view='fill';S.area=x.dataset.goarea;S.pos=null;render();scrollTo(0,0);});
   m.querySelectorAll('[data-gopos]').forEach(x=>x.onclick=()=>{S.view='fill';S.pos=x.dataset.gopos;S.area=POS[S.pos].area;S.q='';render();scrollTo(0,0);});
+  m.querySelectorAll('[data-zone]').forEach(z=>{z.onclick=()=>zoneSheet(+z.dataset.zone);z.onkeydown=e=>{if(e.key==='Enter')zoneSheet(+z.dataset.zone);};});
+  const xd=$('#xlDate');if(xd)xd.onclick=exportByDate;
   m.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>openLb(+b.dataset.ph));
   const pt=$('#progTodo');if(pt)pt.onclick=()=>{S.progTodo=!S.progTodo;render();};
   const ot=$('#onlyTodo');if(ot)ot.onclick=()=>{S.onlyTodo=!S.onlyTodo;render();};
