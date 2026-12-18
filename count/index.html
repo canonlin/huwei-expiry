@@ -457,11 +457,18 @@ function map1F(){
     if(!z.v&&!z.l2&&z.h>50)s+=`<text x="${cx}" y="${cy+20}" text-anchor="middle" class="zs">${st.f}/${st.n}${z.pos.length>1?'・'+z.pos.length+' 個位置':''}</text>`;
     s+='</g>';});
   return s+'</svg>';}
-function zoneSheet(i){const z=MAP1F[i];const ps=z.pos.map(id=>POS[id]).filter(Boolean);
-  if(ps.length===1){S.pos=ps[0].id;S.area=ps[0].area;S.q='';render();scrollTo(0,0);return;}
-  openSheet(`<div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(z.l)}</h3><button class="gone" id="zClose">關閉</button></div><div class="muted" style="margin:4px 0 10px">選要盤的位置</div><div class="poslist">${ps.map(p=>{const s=posStat(p);const dn=doneOf(p);return `<button class="${dn?'st-done':''}" data-zpos="${p.id}"><span><span class="nm">${esc(p.name)}</span>${isMine(p)?'<span class="mine">我的</span>':''}<br><span class="muted">${wkName(p,curWeek())?'本週：'+esc(wkName(p,curWeek())):''}</span></span><span class="r">${dn?'<span class="stp done">✓ 已完成</span><br>':''}<span class="muted">${s.f}/${s.n}</span></span></button>`;}).join('')}</div>`);
-  $('#zClose').onclick=closeSheet;
-  document.querySelectorAll('[data-zpos]').forEach(b=>b.onclick=()=>{closeSheet();S.pos=b.dataset.zpos;S.area=POS[S.pos].area;S.q='';render();scrollTo(0,0);});}
+function zoneSheet(i){const z=MAP1F[i];const ps=z.pos.map(id=>POS[id]).filter(Boolean);if(!ps.length)return;
+  S.q='';S.area=ps[0].area;
+  if(ps.length===1){S.zone=null;S.pos=ps[0].id;}else{S.zone=i;S.pos=null;}
+  render();scrollTo(0,0);}
+function zonePos(){const z=S.zone!=null&&MAP1F[S.zone];return z?z.pos.map(id=>POS[id]).filter(Boolean):[];}
+function posRow(p,cur){const s=posStat(p);const dn=doneOf(p);const full=s.n&&s.f===s.n;
+  return `<button class="${dn||full?'st-done':''}${cur?' curpos':''}" data-pos="${p.id}"><span><span class="nm">${esc(p.name)}</span>${isMine(p)?'<span class="mine">我的</span>':''}${cur?'<span class="mine" style="background:#05438C;color:#fff">現在這裡</span>':''}<br><span class="muted">${wkName(p,curWeek())?'本週：'+esc(wkName(p,curWeek())):''}</span></span><span class="r">${dn?'<span class="stp done">✓ 已完成</span><br>':full?'<span class="stp done">✓ 都盤了</span><br>':''}<span class="muted">${s.f}/${s.n}</span></span></button>`;}
+function vZone(){const z=MAP1F[S.zone];const ps=zonePos();let F=0,N=0;ps.forEach(p=>{const s=posStat(p);F+=s.f;N+=s.n;});
+  let h=ctlBar()+`<button class="back" data-back="home">‹ 平面圖</button><div class="h2">${esc(z.l)}</div>
+  <div class="posbar"><b>這區共 ${ps.length} 個位置・已盤 ${F}／${N}</b><span class="bar"><span style="width:${N?F/N*100:0}%"></span></span></div>
+  <div class="muted" style="margin:0 2px 8px">依序點進去盤，每盤完一個位置會回到這裡選下一個。</div><div class="poslist">`;
+  ps.forEach(p=>h+=posRow(p,false));return h+'</div>';}
 /* ---------- 依日期匯出 ---------- */
 function dstr(t){const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function exportByDate(){
@@ -566,10 +573,14 @@ function addSheetXlsx(){const rows=addRows();if(!rows.length)return null;
   ws['!cols']=[{wch:11},{wch:12},{wch:24},{wch:8},{wch:10},{wch:40},{wch:24},{wch:8},{wch:6},{wch:8},{wch:10},{wch:8}];return ws;}
 function vPos(){
   const p=POS[S.pos];const s=posStat(p);const list=visibleList(p);const pr=prevRound(S.round);
-  let h=ctlBar()+`<button class="back" data-back="area">‹ ${esc(p.areaName)}</button><div class="h2">${esc(p.name)}</div>`+photoStrip(p.ph);
+  const zp=zonePos();const inZ=zp.some(x=>x.id===p.id);if(!inZ)S.zone=null;
+  let h=ctlBar()+(inZ?`<button class="back" data-back="zone">‹ ${esc(MAP1F[S.zone].l)}（${zp.length} 個位置）</button>`:`<button class="back" data-back="area">‹ ${esc(p.areaName)}</button>`)+`<div class="h2">${esc(p.name)}</div>`+photoStrip(p.ph);
+  const full=s.n&&s.f===s.n;let sib='';
+  if(inZ){const others=zp.filter(x=>x.id!==p.id);sib=`<div class="card zsib"><b style="color:#05438C">${full?'✓ 這個位置盤完了，接著盤 ':'同一區其他位置：'}${esc(MAP1F[S.zone].l)}</b><div class="poslist" style="margin-top:6px">${others.map(x=>posRow(x,false)).join('')}</div></div>`;}
+  else{const ap=AREAS.find(a=>a.id===p.area).pos;const nx=ap[ap.indexOf(p)+1];if(nx&&full)sib=`<button class="btn full" data-pos="${nx.id}" style="margin:4px 0 10px">✓ 盤完了，下一個位置：${esc(nx.name)} ›</button>`;}
   if(p.note)h+=`<div class="banner" style="background:#f6f1e3;color:#6b5418">${esc(p.note)}</div>`;
   h+=`<div class="posbar"><div class="row"><b>已盤 ${s.f}／${s.n}${s.n&&s.f===s.n?' ✓ 全部完成':''}</b><button class="chip ${S.onlyTodo?'on':''}" id="onlyTodo">只看待盤（${s.n-s.f}）</button></div><span class="bar"><span style="width:${s.n?s.f/s.n*100:0}%;${s.n&&s.f===s.n?'background:#1F7A5A':''}"></span></span></div>
-  <div class="row" style="margin-bottom:10px"><button class="btn full" id="startBtn">${s.f?'從第一個待盤的開始':'開始盤點'} ›</button></div>
+  ${full?sib:''}<div class="row" style="margin-bottom:10px"><button class="btn full" id="startBtn">${s.f?'從第一個待盤的開始':'開始盤點'} ›</button></div>
   <input class="search" id="q" placeholder="搜尋藥名、儲位或藥碼" value="${esc(S.q)}">`;
   if(!list.length)h+=`<div class="empty">${S.onlyTodo?'這個位置都盤完了 ✓':'找不到符合的藥'}</div>`;
   list.forEach((d,i)=>{const r=recOf(p,d);const uo=unitOf(d);const l=recOf(p,d,pr);
@@ -580,6 +591,7 @@ function vPos(){
   const dn=doneOf(p);
   h+=dn?`<div class="card"><span class="done-tag">✓ ${esc(rLabel(S.round))} 已完成</span> <span class="muted">${fmtT(dn.t)} ${esc(dn.en||'')}</span> <button class="gone" id="undone">取消完成</button></div>`
        :`<button class="btn full ghost" id="markDone" style="margin-top:6px">本位置盤點完成</button>`;
+  if(!full)h+=sib;
   h+=`<button class="gone" id="xlPos" style="margin-top:10px">⬇ 只匯出這個位置 Excel</button>`;
   return h;
 }
@@ -633,16 +645,16 @@ function vProg(){
 function render(){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
   let h='';
-  if(S.view==='fill')h=S.pos?vPos():S.area?vArea():vHome();
+  if(S.view==='fill')h=S.pos?vPos():S.zone!=null?vZone():S.area?vArea():vHome();
   else if(S.view==='drug')h=vDrug();else if(S.view==='diff')h=vDiff();else h=vProg();
   if(!loaded&&!S.sync)h=`<div class="muted" style="text-align:center;padding:4px">讀取中…</div>`+h;
   $('#main').innerHTML=h;bind();
 }
 function bind(){
   const m=$('#main');
-  m.querySelectorAll('[data-area]').forEach(b=>b.onclick=()=>{S.area=b.dataset.area;S.pos=null;render();scrollTo(0,0);});
+  m.querySelectorAll('[data-area]').forEach(b=>b.onclick=()=>{S.area=b.dataset.area;S.zone=null;S.pos=null;render();scrollTo(0,0);});
   m.querySelectorAll('[data-pos]').forEach(b=>b.onclick=()=>{S.pos=b.dataset.pos;S.area=POS[S.pos].area;S.q='';render();scrollTo(0,0);});
-  m.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{if(b.dataset.back==='home')S.area=null;S.pos=null;S.q='';render();scrollTo(0,0);});
+  m.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{if(b.dataset.back==='home'){S.area=null;S.zone=null;}if(b.dataset.back==='area')S.zone=null;S.pos=null;S.q='';render();scrollTo(0,0);});
   m.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{if(!S.emp)return loginSheet();keypad(POS[S.pos],+b.dataset.i);});
   const sb=$('#startBtn');if(sb)sb.onclick=()=>{if(!S.emp)return loginSheet();const p=POS[S.pos];const l=visibleList(p);let i=l.findIndex(d=>!recOf(p,d));if(i<0)i=0;if(l.length)keypad(p,i);};
   m.querySelectorAll('[data-goarea]').forEach(x=>x.onclick=()=>{S.view='fill';S.area=x.dataset.goarea;S.pos=null;render();scrollTo(0,0);});
