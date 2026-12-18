@@ -96,6 +96,7 @@ main{max-width:760px;margin:0 auto;padding:12px;padding-top:max(12px,env(safe-ar
 .b .q{font-weight:400;font-size:12px;opacity:.9}
 .b .first{background:#1f2a2e;color:#fff;border-radius:6px;padding:1px 6px;font-size:11px}
 .add{border:1.5px dashed #b9c2bc;color:var(--brand);border-radius:9px;padding:6px 10px;font-size:14px;font-weight:700;min-height:36px}
+.usedb{font-size:13px;font-weight:700;color:#1F7A5A;background:#E3F3EC;border-radius:9px;padding:6px 10px;min-height:36px;white-space:nowrap}.undo{display:flex;justify-content:space-between;align-items:center;background:#E3F3EC;padding:6px 12px}table.soon td{vertical-align:top}
 .gone{font-size:13px;color:var(--muted);padding:6px 8px;min-height:36px}
 .gone.on{color:#fff;background:#8a958f;border-radius:9px}
 .also{font-size:12.5px;color:#4a5a63;margin-top:7px;line-height:1.55}
@@ -545,14 +546,41 @@ function vDrug(){
     h+=`</div>`;});
   return h;
 }
+
+function usedSheet(i){
+  if(!S.canWrite)return toast('目前無法寫入');if(!needEmp())return;
+  const x=S.soonRows&&S.soonRows[i];if(!x)return;const r=x.r;const bs=r.b||[];const bi=bs.indexOf(x.b);if(bi<0)return;
+  const last=bs.length===1;const label=`${r.name}（${fmtE(x.b.e,x.b.d)}${x.b.q?'×'+x.b.q:''}）`;
+  openSheet(`<h3 style="margin:0 0 4px">這批用完了嗎？</h3>
+  <div class="card" style="margin:8px 0"><b>${esc(r.name)}</b><div style="margin-top:4px"><span class="b ${lvl(x.b.e)}" style="min-height:0;padding:2px 7px">${fmtE(x.b.e,x.b.d)}</span> ${x.b.q?'數量 '+esc(x.b.q):''}</div><div class="muted" style="margin-top:4px">${esc(locTxt(r.pos,r.s))}</div></div>
+  ${last?`<div class="lbl">這是這一格最後一批效期，用完後這一格：</div>
+    <button class="btn full" id="uAll1" style="margin-bottom:8px">已經沒有這個藥了（標「本格沒有」）</button>
+    <button class="btn full ghost" id="uAll2" style="margin-bottom:8px">還有新的一批，等一下去補效期</button>`
+   :`<button class="btn full" id="uAll" style="margin-bottom:8px">✓ 這批全部用完，移除</button>`}
+  <div class="lbl" style="margin-top:6px">只用掉一部分？改剩下的數量</div>
+  <div class="row" style="gap:6px"><input class="search" id="uLeft" inputmode="numeric" placeholder="剩下多少" style="margin:0;flex:1"><button class="btn" id="uPart">更新數量</button></div>
+  <div class="row" style="margin-top:10px"><button class="gone" id="uCancel">取消</button></div>`);
+  $('#uCancel').onclick=closeSheet;
+  const go=(patch,msg)=>{S.undo={pos:r.pos,name:r.name,s:r.s||'',b:bs.slice(),gone:!!r.gone,label};
+    saveRec(r.pos,r.name,r.s||'',patch).then(()=>toast(msg)).catch(()=>{S.undo=null;});closeSheet();render();};
+  const rest=()=>bs.filter((_,j)=>j!==bi);
+  if(last){$('#uAll1').onclick=()=>go({b:[],gone:true},'已移除，這格標為本格沒有');$('#uAll2').onclick=()=>go({b:[],gone:false},'已移除，記得去補新效期');}
+  else $('#uAll').onclick=()=>go({b:rest()},'已移除這批效期');
+  $('#uPart').onclick=()=>{const v=$('#uLeft').value.trim();if(!v)return toast('請輸入剩下的數量');if(/^0+$/.test(v))return toast('剩 0 請按上面的「用完」');
+    const nb=bs.map((b,j)=>j===bi?Object.assign({},b,{q:v}):b);go({b:nb},'數量已更新為 '+v);};
+}
+function undoUsed(){const u=S.undo;if(!u)return;S.undo=null;saveRec(u.pos,u.name,u.s,{b:u.b,gone:u.gone}).then(()=>toast('已復原')).catch(()=>{});render();}
 function vSoon(){
   const rows=allBatches().filter(x=>['x','r','y'].includes(lvl(x.b.e))).sort((a,b)=>ek(a.b)<ek(b.b)?-1:1);
   let h=`<div class="h2">即期藥品清單（效期 &lt;1 年）</div>
   <div class="muted" style="margin:-4px 2px 10px">依效期排序，可直接複製貼到 Google 雲端即期清單後回報藥庫。</div>
   <div class="row" style="margin-bottom:10px"><button class="btn" id="copy">複製表格（可貼到 Google 試算表）</button></div><div id="copyBox"></div>`;
   if(!rows.length)return h+`<div class="empty">目前沒有效期 &lt;1 年的藥</div>`;
-  h+=`<div class="card" style="padding:6px 8px;overflow-x:auto"><table><tr><th>效期</th><th>藥品</th><th>位置</th><th>數量</th></tr>`;
-  rows.forEach(x=>{h+=`<tr><td><span class="b ${lvl(x.b.e)}" style="min-height:0;padding:2px 7px">${fmtE(x.b.e,x.b.d)}</span></td><td>${esc(x.r.name)}</td><td class="muted">${esc(locTxt(x.r.pos,x.r.s))}</td><td>${esc(x.b.q||'')}</td></tr>`;});
+  S.soonRows=rows;
+  if(S.undo)h+=`<div class="card undo"><span>✓ 已移除：${esc(S.undo.label)}</span><button class="gone" id="undoUsed" style="font-weight:700;color:#05438C;white-space:nowrap">復原</button></div>`;
+  h+=`<div class="muted" style="margin:0 2px 8px;font-size:13px">藥用完了，直接按該列的「用完」就會從清單和那一格的效期一起移除。</div>`;
+  h+=`<div class="card" style="padding:6px 8px;overflow-x:auto"><table class="soon"><tr><th>效期</th><th>藥品</th><th>位置</th><th>數量</th><th></th></tr>`;
+  rows.forEach((x,i)=>{h+=`<tr><td><span class="b ${lvl(x.b.e)}" style="min-height:0;padding:2px 7px">${fmtE(x.b.e,x.b.d)}</span></td><td>${esc(x.r.name)}</td><td class="muted">${esc(locTxt(x.r.pos,x.r.s))}</td><td>${esc(x.b.q||'')}</td><td><button class="usedb" data-used="${i}">用完</button></td></tr>`;});
   return h+`</table></div>`;
 }
 /* ---------- snapshots ---------- */
@@ -750,6 +778,8 @@ function bind(){
   const wb=$('#wipeBtn');if(wb)wb.onclick=wipeSheet;
   const rs=$('#roundSel');if(rs)rs.onchange=()=>{S.round=rs.value;render();};
   const cp=$('#copy');if(cp)cp.onclick=copyTable;
+  m.querySelectorAll('[data-used]').forEach(b=>b.onclick=()=>usedSheet(+b.dataset.used));
+  const uu=$('#undoUsed');if(uu)uu.onclick=undoUsed;
   fillNames();
 }
 function confirmBox(){return window.confirm?true:true;}
