@@ -247,7 +247,8 @@ const REF=JSON.parse(document.getElementById('ref').textContent);
 function refFind(q){q=q.trim().toLowerCase();if(q.length<2)return [];const ws=q.split(/\s+/);return REF.filter(r=>{const t=(r[0]+' '+r[1]).toLowerCase();return ws.every(w=>t.includes(w));}).slice(0,8);}
 function rid(p,d){return S.round+'~'+p.id+'~'+d.k;}
 function preKey(d){return d.c?'c:'+d.c:keyOf(d.name);}
-function preId(d){return S.round+'~'+preKey(d);}
+function preSafe(k){return String(k).replace(/[^A-Za-z0-9_\-.:@+]/g,'_');}
+function preId(d){return S.round+'~'+preSafe(preKey(d));}
 function preOf(p,d){if(!PRE_AREAS.includes(p.area))return null;const x=S.pre[preId(d)];return x&&x.q>0?x:null;}
 const PRE_AREAS=['CH'];
 function recOf(p,d,round){return S.cnt[(round||S.round)+'~'+p.id+'~'+d.k];}
@@ -540,6 +541,24 @@ function preParse(txt){const L=preDrugs();const codes=L.filter(o=>o.d.c).map(o=>
     const nums=(rest.match(/\d+/g)||[]);const q=nums.length?parseInt(nums[nums.length-1],10):NaN;
     out.push({line,o,q});});
   return out;}
+
+async function preImport(ok){
+  const fail=[];let n=0;
+  const prog=()=>openSheet(`<h3 style="margin:0 0 8px">匯入中… ${n}／${ok.length}</h3><div class="bar" style="display:block;height:10px"><span style="width:${ok.length?n/ok.length*100:0}%"></span></div><div class="muted" style="margin-top:8px">一筆一筆存進雲端，請不要關閉畫面。</div>`);
+  prog();
+  for(const r of ok){const d=r.o.d,id=preId(d);let done=false;
+    for(let t=0;t<3&&!done;t++){try{
+      if(r.q>0)await put('cpre/'+id,{name:d.name,c:d.c||'',round:S.round,q:r.q,u:unitOf(d).u,by:'paste'},S.pre,id);
+      else if(S.pre[id])await put('cpre/'+id,null,S.pre,id);
+      done=true;}catch(e){await new Promise(z=>setTimeout(z,800*(t+1)));}}
+    if(!done)fail.push(r);n++;prog();}
+  S.preOnly=true;
+  openSheet(`<h3 style="margin:0 0 6px">${fail.length?'⚠ 匯入完成，但有 '+fail.length+' 項失敗':'✓ 全部匯入成功'}</h3>
+    <div class="muted">成功 <b style="color:#1F7A5A">${ok.length-fail.length}</b> 項${fail.length?'・失敗 <b style="color:#9A1B2E">'+fail.length+'</b> 項':''}</div>
+    ${fail.length?`<table class="pret" style="margin-top:8px">${fail.map(r=>`<tr><td style="color:#9A1B2E">✗ ${esc(r.o.d.name)}</td><td class="n">${r.q}</td></tr>`).join('')}</table><div class="muted" style="margin-top:6px">可以再按一次「貼上匯入」，貼同一段文字重試（已成功的會覆蓋成同樣數字，不會重複）。</div>`:''}
+    <div class="row" style="margin-top:10px"><button class="btn" id="ppEnd">看已登記清單</button></div>`);
+  $('#ppEnd').onclick=closeSheet;
+}
 function prePasteSheet(){
   openSheet(`<h3 style="margin:0 0 4px">貼上匯入預開未用</h3><div class="muted" style="margin-bottom:8px">每行一個藥：八碼＋藥名＋數量（例如 <code>ALI1CB49 Alimta 100 17</code>）。以八碼為準，最後一個數字當數量。</div>
   <textarea id="ppT" rows="9" style="width:100%;font-size:15px;padding:8px;border:1px solid #c9d3de;border-radius:10px"></textarea>
@@ -552,8 +571,7 @@ function prePasteSheet(){
     ${bad.map(r=>`<tr><td colspan="2" style="color:#9A1B2E">✗ ${esc(r.line)}</td></tr>`).join('')}</table>
     <div class="row" style="margin-top:10px;gap:8px">${ok.length?'<button class="btn" id="ppDo">匯入 '+ok.length+' 項</button>':''}<button class="gone" id="ppBack">返回修改</button></div>`);
     $('#ppBack').onclick=prePasteSheet;
-    const dd=$('#ppDo');if(dd)dd.onclick=()=>{ok.forEach(r=>{const d=r.o.d,id=preId(d);if(r.q>0)put('cpre/'+id,{name:d.name,c:d.c||'',round:S.round,q:r.q,u:unitOf(d).u,by:'paste'},S.pre,id).catch(()=>{});else if(S.pre[id])put('cpre/'+id,null,S.pre,id).catch(()=>{});});
-      closeSheet();toast('已匯入 '+ok.length+' 項');S.preOnly=true;render();};};
+    const dd=$('#ppDo');if(dd)dd.onclick=()=>preImport(ok);};
 }
 function bindPre(m){
   const pp=$('#prePaste');if(pp)pp.onclick=prePasteSheet;
@@ -773,7 +791,7 @@ const DW=[{wch:12},{wch:24},{wch:12},{wch:10},{wch:40},{wch:8},{wch:6},{wch:14},
 function matrix(cols){
   const pr=prevRound(S.round);const g={};
   cols.forEach((col,ci)=>col.poss.forEach(p=>drugsAt(p).forEach(d=>{const k=d.c?'c:'+d.c:keyOf(d.name);const x=g[k]=g[k]||{c:codeShow(d),xs:!!d.x,n:d.name,u:unitOf(d).u,v:cols.map(()=>null),t:0,lt:0,has:false,lh:false,sus:[],pre:0};
-    const r=recOf(p,d),l=recOf(p,d,pr);if(r&&r.q!=null){x.v[ci]=(x.v[ci]||0)+r.q;x.t+=r.q;x.has=true;}if(l&&l.q!=null){x.lt+=l.q;x.lh=true;}if(PRE_AREAS.includes(p.area)){const pq=S.pre[S.round+'~'+k];x.pre=pq&&pq.q>0?pq.q:0;}const sp=suspect(r,l);if(sp)x.sus.push(shortA(p.name)+'：'+sp);})));
+    const r=recOf(p,d),l=recOf(p,d,pr);if(r&&r.q!=null){x.v[ci]=(x.v[ci]||0)+r.q;x.t+=r.q;x.has=true;}if(l&&l.q!=null){x.lt+=l.q;x.lh=true;}if(PRE_AREAS.includes(p.area)){const pq=S.pre[S.round+'~'+preSafe(k)];x.pre=pq&&pq.q>0?pq.q:0;}const sp=suspect(r,l);if(sp)x.sus.push(shortA(p.name)+'：'+sp);})));
   const H=['八碼','藥品','單位'].concat(cols.map(c=>c.label),['合計','上月合計','差異','⚠ 哪一格可疑','來源','預開未用（已扣帳）','對帳數量（合計－預開）']);
   const rows=Object.values(g).sort((a,b)=>a.n.localeCompare(b.n)).map(x=>[x.c,x.n,x.u].concat(x.v.map(v=>v==null?'':v),[x.has?x.t:'',x.lh?x.lt:'',x.has&&x.lh?x.t-x.lt:'',x.sus.join('；'),x.xs?'同事新增':'',x.pre||'',x.has?x.t-x.pre:'']));
   const ws=XLSX.utils.aoa_to_sheet([H].concat(rows));ws['!cols']=[{wch:10},{wch:40},{wch:6}].concat(cols.map(()=>({wch:11})),[{wch:8},{wch:9},{wch:7},{wch:40},{wch:9},{wch:12},{wch:14}]);return ws;}
