@@ -203,11 +203,12 @@ header .lg{width:28px;height:28px;border-radius:6px;background:#fff;padding:3px;
 .tagn{font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 6px;white-space:nowrap}
 .tagn.new{background:#E3F3EC;color:#1F7A5A}.tagn.gone{background:#EEF0F2;color:#56666C}.tagn.chg{background:#FFF4CC;color:#7a5200}
 .note{font-size:12.5px;background:#f6f1e3;color:#6b5418;border-radius:9px;padding:7px 9px;margin-bottom:10px}
-#appVer{display:block;width:fit-content;margin:4px 10px 0 auto;font:600 11px/1.6 system-ui,"Noto Sans TC",sans-serif;color:#05438C;background:rgba(255,255,255,.92);border:1px solid #c9d6e6;border-radius:999px;padding:1px 9px;pointer-events:none}
+.tocount{margin:8px 0 12px;padding:4px 10px;border-left:4px solid #E0A526;color:#33465c;font-size:14px}.tocount a{color:#05438C;font-weight:700;text-decoration:none}
+#appVer{display:block;width:fit-content;margin:4px 10px 0 auto;font:600 12px/1.8 system-ui,"Noto Sans TC",sans-serif;color:#05438C;background:rgba(255,255,255,.95);border:1px solid #c9d6e6;border-radius:999px;padding:2px 11px;cursor:pointer;user-select:none}#appVer b{margin-left:4px;color:#fff;background:#05438C;border-radius:999px;padding:0 7px}#appVer.new{background:#FFF1C9;border-color:#E0A526;color:#8a5a00;animation:vpulse 1.6s infinite}#appVer.new b{background:#B7791F}@keyframes vpulse{50%{box-shadow:0 0 0 4px rgba(224,165,38,.3)}}
 </style>
 </head>
 <body>
-<div id="appVer" title="目前版本；更新後重新整理，這裡的時間會變">版本 12/19 11:45</div>
+<div id="appVer" data-v="12/20 00:15" title="點一下檢查並更新到最新版">版本 12/20 00:15</div>
 
 <main id="main"></main>
 <nav id="nav">
@@ -455,7 +456,7 @@ function vHome(){
    <div class="txt">
     ${ctlBar("inhero")}
     <div class="id"><img src="img/brand_logo_full.png" alt="NTUH YL 台大醫院雲林分院"><div><b>台大醫院雲林分院</b><span class="en">National Taiwan University Hospital Yunlin Branch</span><br><span class="camp">虎尾院區・藥劑部</span></div></div>
-    <h2>ExpiRadar <span class="zh">跨區效期雷達</span></h2><div class="sub2">1F 門診・B1 UD・B1 藥庫・無菌化療</div>
+    <h2>ExpiRadar <span class="zh">跨區效期雷達</span></h2><div class="sub2">1F 門診・B1 UD・B1 藥庫・無菌化療</div><div class="tocount">查效期用｜要點數量請到 <a href="count/">🔢 數量盤點 ›</a></div>
     <div class="stats"><div class="st"><b>${N?Math.round(F/N*100):0}%</b><span>全院已填</span></div><div class="st"><b>${PD}/${PN}</b><span>位置完成</span></div><div class="st ${soonN?'warn':''}"><b>${soonN}</b><span>3 個月內到期</span></div></div>
    </div>
    <div class="ph"><img src="img/brand_huwei.jpg" alt="台大醫院雲林分院虎尾院區"><span class="cap">虎尾院區</span></div>
@@ -796,6 +797,18 @@ function copyTable(){
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{S.view=b.dataset.v;S.q='';S.snapView=null;render();scrollTo(0,0);});
 init();
 if(!S.emp)setTimeout(()=>loginSheet(false),300);
+</script>
+<script>
+(function(){const el=document.getElementById('appVer');if(!el)return;const cur=el.dataset.v;
+  el.innerHTML='版本 '+cur+' <b>⟳ 更新</b>';
+  async function latest(){try{const r=await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/id="appVer" data-v="([^"]+)"/);return m?m[1]:null;}catch(e){return null;}}
+  function go(){const u=location.pathname+'?v='+Date.now()+location.hash;location.replace(u);}
+  async function check(auto){const v=await latest();
+    if(v&&v!==cur){el.classList.add('new');el.innerHTML='有新版 '+v+' <b>點這裡更新</b>';if(!auto)go();}
+    else if(!auto){el.innerHTML='✓ 已是最新版 '+cur;setTimeout(()=>{el.innerHTML='版本 '+cur+' <b>⟳ 更新</b>';},2500);}}
+  el.onclick=()=>{if(el.classList.contains('new'))go();else{el.innerHTML='檢查中…';check(false);}};
+  setTimeout(()=>check(true),4000);setInterval(()=>check(true),10*60*1000);
+})();
 </script>
 </body>
 </html>
