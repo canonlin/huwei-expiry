@@ -51,7 +51,7 @@ nav button.on{color:var(--brand);font-weight:700}
 .h2{font-size:17px;font-weight:700;margin:4px 2px 10px}
 .muted{color:var(--muted);font-size:13px}
 .mapwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:6px}.fmap{width:100%;min-width:660px;display:block}.fmap .zn{cursor:pointer}.fmap .zn:hover rect:first-child,.fmap .zn:focus rect:first-child{stroke-width:4}.fmap .zl{font:700 19px system-ui,-apple-system,"Noto Sans TC",sans-serif;fill:#10263f}.fmap .zs{font:600 15px system-ui,sans-serif;fill:#55657a}.fmap .zg{font:600 18px system-ui,sans-serif;fill:#8a949e}@media(min-width:760px){.maphint{display:none}}.dinp{padding:8px;border:1px solid var(--line);border-radius:10px;font-size:16px}
-.pret{width:100%;border-collapse:collapse}.pret td{padding:8px 4px;border-bottom:1px solid #eef1f4;vertical-align:middle}.pret tr.on{background:#FFF8E6}.preIn{width:84px;font-size:20px;padding:6px 8px;border:1px solid #c9d3de;border-radius:10px;text-align:right}
+.pret{width:100%;border-collapse:collapse;table-layout:fixed}.pret td:first-child{word-break:break-word}.pret td.n{width:58px;text-align:right}.pret select{width:100%;max-width:100%;font-size:14px;padding:4px;margin-top:3px;border:1px solid #c9d3de;border-radius:8px}.pret td{padding:8px 4px;border-bottom:1px solid #eef1f4;vertical-align:middle}.pret tr.on{background:#FFF8E6}.preIn{width:84px;font-size:20px;padding:6px 8px;border:1px solid #c9d3de;border-radius:10px;text-align:right}
 .xtag{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:#FFF1C9;color:#8a5a00;margin-right:4px}.xtag.warn{background:#FBE1E4;color:#9A1B2E}
 .card{background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:0 1px 0 var(--line)}
 .banner{border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:14px;line-height:1.5;background:var(--brand2);color:#05438C}
@@ -168,7 +168,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 </style>
 </head>
 <body>
-<div id="appVer" data-v="12/20 16:30" title="點一下檢查並更新到最新版">版本 12/20 16:30</div>
+<div id="appVer" data-v="12/20 17:00" title="點一下檢查並更新到最新版">版本 12/20 17:00</div>
 <main id="main"></main>
 <div class="lb" id="lb"><div class="img"><img id="lbImg" alt="位置照片"></div><div class="bar2"><button id="lbPrev">‹ 上一張</button><span class="cap" id="lbCap"></span><button id="lbNext">下一張 ›</button></div><div class="bar2" style="padding-top:0"><span></span><button id="lbClose">關閉</button></div></div>
 <nav><button data-v="fill" class="on">盤點</button><button data-v="drug">全院加總</button><button data-v="diff">差異</button><button data-v="prog">進度</button></nav>
@@ -604,8 +604,55 @@ function bindPre(m){
       else{i.value='';if(S.pre[id])put('cpre/'+id,null,S.pre,id).catch(()=>{});i.closest('tr').classList.remove('on');}
       const c=$('#preOnly');if(c)c.textContent='只看已登記（'+preRows().length+'）';};});
 }
+
+function qiParse(a,txt){const ps=a.pos;const norm=s=>String(s||'').toUpperCase().replace(/[\s_]/g,'');
+  const occ={};ps.forEach(p=>drugsAt(p).forEach(d=>{if(d.c){const k=norm(d.c);(occ[k]=occ[k]||[]).push({p,d});}}));
+  const codes=Object.keys(occ).sort((x,y)=>y.length-x.length);
+  return String(txt).split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(line=>{const U=norm(line);const c=codes.find(k=>U.includes(k));
+    let rest=line;if(c){const m=line.toUpperCase().replace(/_/g,' ');}
+    const nums=(line.replace(/^[A-Za-z0-9 ]{8,9}/,'').match(/\d+/g)||[]);const q=nums.length?parseInt(nums[nums.length-1],10):NaN;
+    const ref=c?null:REF.find(r=>U.includes(norm(r[0])));
+    return {line,c,hits:c?occ[c]:[],q,ref,sel:0,addPos:''};});}
+function qiSheet(a){
+  openSheet(`<h3 style="margin:0 0 4px">貼上匯入數量（${esc(a.name)}）</h3><div class="muted" style="margin-bottom:8px">每行一個藥：八碼＋藥名＋數量（例：<code>MEP4MA19 Meptin 2500</code>）。系統在這一區找八碼，數量填進那一格。</div>
+  <textarea id="qiT" rows="9" style="width:100%;font-size:15px;padding:8px;border:1px solid #c9d3de;border-radius:10px"></textarea>
+  <div class="row" style="margin-top:8px;gap:14px"><label><input type="radio" name="qiM" value="add" checked> 加到原本數量</label><label><input type="radio" name="qiM" value="set"> 蓋過原本數量</label></div>
+  <div class="row" style="margin-top:10px;gap:8px"><button class="btn" id="qiGo">預覽</button><button class="gone" id="qiX">取消</button></div>`);
+  $('#qiX').onclick=closeSheet;
+  $('#qiGo').onclick=()=>{const R=qiParse(a,$('#qiT').value);const mode=document.querySelector('input[name=qiM]:checked').value;if(!R.length)return toast('請先貼上內容');qiPreview(a,R,mode);};}
+function qiPreview(a,R,mode){
+  const cur=r=>{const h=r.hits[r.sel];if(!h)return null;const x=recOf(h.p,h.d);return x&&x.q!=null?x.q:null;};
+  const okRows=R.filter(r=>!isNaN(r.q)&&(r.hits.length||r.ref));const bad=R.filter(r=>!(!isNaN(r.q)&&(r.hits.length||r.ref)));
+  openSheet(`<h3 style="margin:0 0 6px">確認匯入（${mode==='add'?'加到原本數量':'蓋過原本數量'}）</h3>
+  <div class="muted">對到 <b style="color:#1F7A5A">${okRows.length}</b> 項${bad.length?`・對不到 <b style="color:#9A1B2E">${bad.length}</b> 行`:''}</div>
+  <table class="pret" style="margin-top:8px">${R.map((r,i)=>{
+    if(isNaN(r.q)||!(r.hits.length||r.ref))return `<tr><td colspan="3" style="color:#9A1B2E">✗ ${esc(r.line)}${isNaN(r.q)?'（沒有數量）':'（八碼查不到）'}</td></tr>`;
+    if(!r.hits.length)return `<tr style="background:#FFF8E6"><td><b>${esc(r.ref[1])}</b><br><span class="muted">${esc(r.ref[0])}・這一區清單沒有 → 加成同事新增到：</span><br><select data-qa="${i}"><option value="">— 請選位置 —</option>${a.pos.map(p=>`<option value="${p.id}" ${p.id===r.addPos?'selected':''}>${esc(p.name)}</option>`).join('')}</select></td><td class="n" colspan="2"><b>${r.q}</b></td></tr>`;
+    const c0=cur(r);const after=mode==='add'?(c0||0)+r.q:r.q;
+    return `<tr><td><b>${esc(r.hits[r.sel].d.name)}</b><br><span class="muted">${esc(r.c)}</span>${r.hits.length>1?`<br><select data-qs="${i}">${r.hits.map((h,j)=>`<option value="${j}" ${j===r.sel?'selected':''}>${esc(h.p.name)}${h.d.s?'・'+esc(h.d.s):''}</option>`).join('')}</select>`:`<br><span class="muted">${esc(r.hits[0].p.name)}${r.hits[0].d.s?'・'+esc(r.hits[0].d.s):''}</span>`}</td><td class="n muted">${c0==null?'—':c0}</td><td class="n" style="font-size:17px"><b>${after}</b></td></tr>`;}).join('')}</table>
+  <div class="muted" style="font-size:12px;margin-top:4px">灰色＝原本數量，粗體＝匯入後數量。同一個藥在好幾格時請選要填哪一格。</div>
+  <div class="row" style="margin-top:10px;gap:8px">${okRows.length?`<button class="btn" id="qiDo">匯入 ${okRows.length} 項</button>`:''}<button class="gone" id="qiBack">返回修改</button></div>`);
+  document.querySelectorAll('[data-qs]').forEach(s=>s.onchange=()=>{R[+s.dataset.qs].sel=+s.value;qiPreview(a,R,mode);});
+  document.querySelectorAll('[data-qa]').forEach(s=>s.onchange=()=>{R[+s.dataset.qa].addPos=s.value;});
+  $('#qiBack').onclick=()=>qiSheet(a);
+  const dd=$('#qiDo');if(dd)dd.onclick=()=>{const miss=okRows.filter(r=>!r.hits.length&&!r.addPos);if(miss.length)return toast('有 '+miss.length+' 項清單沒有的藥，請先選要放哪個位置');qiRun(okRows,mode);};}
+async function qiRun(rows,mode){const fail=[];let n=0;
+  const prog=()=>openSheet(`<h3 style="margin:0 0 8px">匯入中… ${n}／${rows.length}</h3><div class="bar" style="display:block;height:10px"><span style="width:${rows.length?n/rows.length*100:0}%"></span></div><div class="muted" style="margin-top:8px">一筆一筆存進雲端，請不要關閉畫面。</div>`);prog();
+  const retry=async f=>{for(let t=0;t<3;t++){try{await f();return true;}catch(e){await new Promise(z=>setTimeout(z,800*(t+1)));}}return false;};
+  for(const r of rows){let ok;
+    if(r.hits.length){const {p,d}=r.hits[r.sel];const x=recOf(p,d);const base=mode==='add'&&x&&x.q!=null?x.q:0;const q=base+r.q;
+      const expr=mode==='add'&&base?`${base}+${r.q}（匯入）`:`${r.q}（匯入）`;
+      ok=await retry(()=>put('cnt/'+rid(p,d),{pos:p.id,name:d.name,s:d.s,round:S.round,q,expr,u:unitOf(d).u,by:'import'},S.cnt,rid(p,d)));}
+    else{const p=POS[r.addPos];const id=Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+      ok=await retry(()=>put('cadd/'+id,{pos:p.id,n:r.ref[1],c:r.ref[0],u:r.ref[2]||'',s:'匯入'},S.adds,id));
+      if(ok){const d=drugsAt(p).find(z=>z.x===id);if(d)ok=await retry(()=>put('cnt/'+rid(p,d),{pos:p.id,name:d.name,s:d.s,round:S.round,q:r.q,expr:r.q+'（匯入）',u:unitOf(d).u,by:'import'},S.cnt,rid(p,d)));}}
+    if(!ok)fail.push(r);n++;prog();}
+  openSheet(`<h3 style="margin:0 0 6px">${fail.length?'⚠ 匯入完成，但有 '+fail.length+' 項失敗':'✓ 全部匯入成功'}</h3><div class="muted">成功 <b style="color:#1F7A5A">${rows.length-fail.length}</b> 項</div>
+    ${fail.length?`<table class="pret" style="margin-top:8px">${fail.map(r=>`<tr><td style="color:#9A1B2E">✗ ${esc(r.line)}</td></tr>`).join('')}</table><div class="muted" style="margin-top:6px">失敗的那幾行可以再貼一次重試（請選「蓋過原本數量」以免重複加）。</div>`:''}
+    <div class="row" style="margin-top:10px"><button class="btn" id="qiEnd">完成</button></div>`);
+  $('#qiEnd').onclick=closeSheet;}
 function vArea(){const a=AREAS.find(x=>x.id===S.area);
-  let h=ctlBar()+`<button class="back" data-back="home">‹ 全部區域</button><div class="h2">${esc(a.name)}</div>`+photoStrip(a.ph)+(PRE_AREAS.includes(a.id)?`<button class="btn full" id="prePage" style="background:#B7791F;margin-bottom:10px">📋 預開未用登記（一次輸入）${preRows().length?'・已登記 '+preRows().length+' 項':''}</button>`:'')+`<div class="row" style="margin-bottom:10px"><button class="btn ghost" id="xlArea">⬇ 匯出這個區域 Excel（分位置小計）</button></div><div class="poslist">`;
+  let h=ctlBar()+`<button class="back" data-back="home">‹ 全部區域</button><div class="h2">${esc(a.name)}</div>`+photoStrip(a.ph)+(isAdmin()?`<button class="btn full ghost" id="qiBtn" style="margin-bottom:10px;border:2px dashed #05438C">📋 貼上匯入數量（管理者）</button>`:'')+(PRE_AREAS.includes(a.id)?`<button class="btn full" id="prePage" style="background:#B7791F;margin-bottom:10px">📋 預開未用登記（一次輸入）${preRows().length?'・已登記 '+preRows().length+' 項':''}</button>`:'')+`<div class="row" style="margin-bottom:10px"><button class="btn ghost" id="xlArea">⬇ 匯出這個區域 Excel（分位置小計）</button></div><div class="poslist">`;
   a.pos.forEach(p=>{const s=posStat(p);const dn=doneOf(p);
     h+=`<button class="${dn?'st-done':''}" data-pos="${p.id}"><span><span class="nm">${esc(p.name)}</span>${isMine(p)?'<span class="mine">我的</span>':''}<br><span class="muted">${wkName(p,curWeek())?'本週：'+esc(wkName(p,curWeek())):''}</span></span><span class="r">${dn?'<span class="stp done">✓ 已完成</span><br>':''}<span class="bar"><span style="width:${s.n?s.f/s.n*100:0}%"></span></span><br><span class="muted">${s.f}/${s.n}</span></span></button>`;});
   return h+'</div>';}
@@ -770,6 +817,7 @@ function bind(){
   const sb=$('#startBtn');if(sb)sb.onclick=()=>{if(!S.emp)return loginSheet();const p=POS[S.pos];const l=visibleList(p);let i=l.findIndex(d=>!recOf(p,d));if(i<0)i=0;if(l.length)keypad(p,i);};
   m.querySelectorAll('[data-goarea]').forEach(x=>x.onclick=()=>{S.view='fill';S.area=x.dataset.goarea;S.pos=null;render();scrollTo(0,0);});
   m.querySelectorAll('[data-gopos]').forEach(x=>x.onclick=()=>{S.view='fill';S.pos=x.dataset.gopos;S.area=POS[S.pos].area;S.q='';render();scrollTo(0,0);});
+  const qib=$('#qiBtn');if(qib)qib.onclick=()=>qiSheet(AREAS.find(x=>x.id===S.area));
   const ppg=$('#prePage');if(ppg)ppg.onclick=()=>{S.prePage=true;S.preQ='';render();scrollTo(0,0);};
   if(S.prePage&&S.view==='fill')bindPre(m);
   const ax=$('#addX');if(ax)ax.onclick=()=>addSheet(POS[S.pos]);
