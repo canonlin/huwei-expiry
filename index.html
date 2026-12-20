@@ -204,11 +204,12 @@ header .lg{width:28px;height:28px;border-radius:6px;background:#fff;padding:3px;
 .tagn.new{background:#E3F3EC;color:#1F7A5A}.tagn.gone{background:#EEF0F2;color:#56666C}.tagn.chg{background:#FFF4CC;color:#7a5200}
 .note{font-size:12.5px;background:#f6f1e3;color:#6b5418;border-radius:9px;padding:7px 9px;margin-bottom:10px}
 .tocount{margin:8px 0 12px;padding:4px 10px;border-left:4px solid #E0A526;color:#33465c;font-size:14px}.tocount a{color:#05438C;font-weight:700;text-decoration:none}
+.pick.mpk{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}.pick.mpk small{font-size:11px;font-weight:700;letter-spacing:.5px;opacity:.75;margin-top:2px}
 #appVer{display:block;width:fit-content;margin:4px 10px 0 auto;font:600 12px/1.8 system-ui,"Noto Sans TC",sans-serif;color:#05438C;background:rgba(255,255,255,.95);border:1px solid #c9d6e6;border-radius:999px;padding:2px 11px;cursor:pointer;user-select:none}#appVer b{margin-left:4px;color:#fff;background:#05438C;border-radius:999px;padding:0 7px}#appVer.new{background:#FFF1C9;border-color:#E0A526;color:#8a5a00;animation:vpulse 1.6s infinite}#appVer.new b{background:#B7791F}@keyframes vpulse{50%{box-shadow:0 0 0 4px rgba(224,165,38,.3)}}
 </style>
 </head>
 <body>
-<div id="appVer" data-v="12/20 00:40" title="點一下檢查並更新到最新版">版本 12/20 00:40</div>
+<div id="appVer" data-v="12/20 15:10" title="點一下檢查並更新到最新版">版本 12/20 15:10</div>
 
 <main id="main"></main>
 <nav id="nav">
@@ -720,7 +721,7 @@ function picker(posId,name,s,i){
     const e=st.y&&st.m?st.y+'-'+String(st.m).padStart(2,'0'):null;const l=e?lvl(e):null;const needQ=e&&l!=='ok';
     openSheet(`<h3>${esc(name)}</h3><div class="muted">${esc(locTxt(posId,s))}</div>
     <div class="lbl">年</div><div class="grid g3">${[0,1,2,3,4,5].map(k=>`<button class="pick ${st.y===y0+k?'on':''}" data-y="${y0+k}">${y0+k}</button>`).join('')}</div>
-    <div class="lbl">月</div><div class="grid g6">${[1,2,3,4,5,6,7,8,9,10,11,12].map(k=>`<button class="pick ${st.m===k?'on':''}" data-m="${k}">${k}</button>`).join('')}</div>
+    <div class="lbl">月</div><div class="grid g6">${[1,2,3,4,5,6,7,8,9,10,11,12].map(k=>`<button class="pick mpk ${st.m===k?'on':''}" data-m="${k}">${k}<small>${['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][k-1]}</small></button>`).join('')}</div>
     ${needQ?`<div class="lbl">日（&lt;1 年可填到哪一天，不確定可不填）</div><div class="grid g6" style="grid-template-columns:repeat(7,1fr)">${Array.from({length:new Date(st.y,st.m,0).getDate()},(_,k)=>k+1).map(k=>`<button class="pick ${st.d===k?'on':''}" style="min-height:40px;padding:8px 0" data-dd="${k}">${k}</button>`).join('')}</div>`:''}
     ${e?`<div class="preview">效期 <span class="b ${l}">${fmtE(e,needQ?st.d:0)}・${lvlTxt(l)}</span></div>`:''}
     ${needQ?`<div class="lbl">數量（&lt;1 年才需要；量多按「多」）</div><div class="row"><input class="qin" id="qty" inputmode="numeric" placeholder="數量" value="${esc(st.q==='多'?'':st.q)}"><button class="pick ${st.q==='多'?'on':''}" style="padding:11px 18px" id="many">多</button></div>`:''}
